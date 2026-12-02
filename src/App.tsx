@@ -105,6 +105,7 @@ export default function App() {
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
           if (videoEl) {
             try {
+              videoEl.dataset.intentionalPause = '1';
               if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
@@ -121,6 +122,7 @@ export default function App() {
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
           if (videoEl) {
             try {
+              videoEl.dataset.intentionalPause = '1';
               if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
@@ -132,6 +134,7 @@ export default function App() {
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
           if (videoEl) {
             try {
+              videoEl.dataset.intentionalPause = '1';
               if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
@@ -204,6 +207,7 @@ export default function App() {
     // 2. Pause and mute embedded preview video AFTER opening new tab so volume only plays from the tab where video is playing
     if (videoEl) {
       try {
+        videoEl.dataset.intentionalPause = '1';
         videoEl.pause();
         videoEl.muted = true;
       } catch {}
@@ -289,6 +293,7 @@ export default function App() {
                         }
                         if (videoEl) {
                           try {
+                            videoEl.dataset.intentionalPause = '1';
                             videoEl.pause();
                             videoEl.muted = true;
                           } catch {}

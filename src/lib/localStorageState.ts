@@ -15,6 +15,7 @@ const STORAGE_KEYS = {
   AUTOPLAY: 'pwa_video_autoplay',
   LOOP: 'pwa_video_loop',
   PLAYING: 'pwa_video_is_playing',
+  CAST_PROTECTION: 'pwa_video_cast_protection',
 };
 
 export function getActivePlaybackState(): ActivePlaybackState {
@@ -106,6 +107,18 @@ export function getLoopSetting(): boolean {
 export function setLoopSetting(loop: boolean): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(STORAGE_KEYS.LOOP, loop ? 'true' : 'false');
+}
+
+export function getCastProtectionSetting(): boolean {
+  if (typeof window === 'undefined') return true;
+  const val = localStorage.getItem(STORAGE_KEYS.CAST_PROTECTION);
+  // Default to true so casting / multitasking playback is shielded against other tabs out-of-the-box
+  return val === null ? true : val === 'true';
+}
+
+export function setCastProtectionSetting(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STORAGE_KEYS.CAST_PROTECTION, enabled ? 'true' : 'false');
 }
 
 export function saveActivePlaybackState(state: Partial<ActivePlaybackState> & { isPlaying?: boolean }): void {

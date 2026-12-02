@@ -510,6 +510,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
           if (videoEl) {
             try {
+              videoEl.dataset.intentionalPause = '1';
               if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
@@ -1022,6 +1023,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
     if (videoEl) {
       try {
+        videoEl.dataset.intentionalPause = '1';
         if (!videoEl.paused) videoEl.pause();
         videoEl.muted = true;
       } catch {}
@@ -2182,6 +2184,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               
               if (videoEl) {
                 try {
+                  videoEl.dataset.intentionalPause = '1';
                   if (!videoEl.paused) videoEl.pause();
                   videoEl.muted = true;
                 } catch {}
@@ -3342,6 +3345,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   
                   if (videoEl) {
                     try {
+                      videoEl.dataset.intentionalPause = '1';
                       if (!videoEl.paused) videoEl.pause();
                       videoEl.muted = true;
                     } catch {}

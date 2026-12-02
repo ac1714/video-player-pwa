@@ -151,6 +151,12 @@ export type SyncMessage =
       type: 'TOGGLE_PIP';
     }
   | {
+      type: 'SET_CAST_PROTECTION';
+      payload: {
+        enabled: boolean;
+      };
+    }
+  | {
       type: 'NEXT_TRACK';
       payload?: {
         currentTrackId?: string;

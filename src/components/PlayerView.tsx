@@ -58,6 +58,8 @@ import {
   setStoredQueue,
   getAutoPlaySetting,
   setAutoPlaySetting,
+  getCastProtectionSetting,
+  setCastProtectionSetting,
 } from '../lib/localStorageState';
 
 interface PlayerViewProps {
@@ -88,6 +90,57 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
   const handlePlayPrevRef = useRef<() => void>(() => {});
   const handlePlayNextRef = useRef<() => void>(() => {});
   const loadTrackByIdRef = useRef<(trackId: string, autoPlay?: boolean, directBlob?: Blob, startTime?: number, optVolume?: number, optMuted?: boolean) => void>(() => {});
+
+  // Cast / multitasking playback protection: shields active playback from browser/OS
+  // MediaSession or audio-focus pauses triggered when another browser tab plays media.
+  const castProtectionRef = useRef<boolean>(getCastProtectionSetting());
+  const intentionalPauseRef = useRef<boolean>(false);
+  const shouldBePlayingRef = useRef<boolean>(false);
+  const autoResumeTimerRef = useRef<number | null>(null);
+  const autoResumeAttemptsRef = useRef<number>(0);
+  const lastUnintendedPauseAtRef = useRef<number>(0);
+
+  const clearAutoResumeTimer = useCallback(() => {
+    if (autoResumeTimerRef.current !== null) {
+      window.clearTimeout(autoResumeTimerRef.current);
+      autoResumeTimerRef.current = null;
+    }
+  }, []);
+
+  const pauseIntentionally = useCallback(() => {
+    intentionalPauseRef.current = true;
+    shouldBePlayingRef.current = false;
+    autoResumeAttemptsRef.current = 0;
+    clearAutoResumeTimer();
+    if (videoRef.current) {
+      videoRef.current.dataset.intentionalPause = '1';
+      if (!videoRef.current.paused) {
+        videoRef.current.pause();
+      }
+    }
+  }, [clearAutoResumeTimer]);
+
+  useEffect(() => {
+    return () => {
+      clearAutoResumeTimer();
+    };
+  }, [clearAutoResumeTimer]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!castProtectionRef.current) return;
+      if (embedded && isExternalActiveRef.current) return;
+      if (!shouldBePlayingRef.current || intentionalPauseRef.current) return;
+      const video = videoRef.current;
+      if (!video || !video.paused || video.ended || video.readyState < 2) return;
+      if (document.pictureInPictureElement === video) return;
+      video.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [embedded]);
 
   // Play session tracking to enforce minimum duration threshold before counting a play
   const playSessionRef = useRef<{
@@ -137,9 +190,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     isExternalActiveRef.current = activeExternal;
 
     if (activeExternal && videoRef.current) {
-      if (!videoRef.current.paused) {
-        videoRef.current.pause();
-      }
+      pauseIntentionally();
       videoRef.current.muted = true;
     } else if (wasExternal && !activeExternal && embedded) {
       // Pop-out tab closed: automatically resume playback in this window with unmuted audio
@@ -371,11 +422,29 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       });
 
       navigator.mediaSession.setActionHandler('play', () => {
-        videoRef.current?.play().catch(() => {});
+        if (videoRef.current) {
+          intentionalPauseRef.current = false;
+          shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
+          delete videoRef.current.dataset.intentionalPause;
+          videoRef.current.play().catch(() => {});
+        }
       });
       navigator.mediaSession.setActionHandler('pause', () => {
-        videoRef.current?.pause();
+        // Shield casting / multitasking playback from browser/OS MediaSession pause signals
+        // triggered when another webpage plays a video and steals audio focus.
+        if (castProtectionRef.current) {
+          return;
+        }
+        pauseIntentionally();
       });
+      try {
+        navigator.mediaSession.setActionHandler('stop', () => {
+          if (castProtectionRef.current) {
+            return;
+          }
+          pauseIntentionally();
+        });
+      } catch {}
       navigator.mediaSession.setActionHandler('seekto', (details) => {
         if (videoRef.current && details.seekTime !== undefined) {
           videoRef.current.currentTime = details.seekTime;
@@ -402,7 +471,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     } catch (e) {
       console.warn('MediaSession setup warning:', e);
     }
-  }, []);
+  }, [embedded, pauseIntentionally]);
 
   // Play Media Blob directly
   const playMediaBlob = useCallback(
@@ -510,6 +579,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       );
 
       if (videoRef.current) {
+        clearAutoResumeTimer();
+        shouldBePlayingRef.current = false;
+        intentionalPauseRef.current = !autoPlay;
         videoRef.current.src = blobUrl;
         videoRef.current.load();
 
@@ -1181,9 +1253,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         onPlayPause: () => {
           if (videoRef.current) {
             if (videoRef.current.paused) {
+              intentionalPauseRef.current = false;
+              shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
+              delete videoRef.current.dataset.intentionalPause;
               videoRef.current.play().catch(() => {});
             } else {
-              videoRef.current.pause();
+              pauseIntentionally();
             }
           }
         },
@@ -1454,8 +1529,14 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         case 'K':
           e.preventDefault();
           if (videoRef.current) {
-            if (videoRef.current.paused) videoRef.current.play().catch(() => {});
-            else videoRef.current.pause();
+            if (videoRef.current.paused) {
+              intentionalPauseRef.current = false;
+              shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
+              delete videoRef.current.dataset.intentionalPause;
+              videoRef.current.play().catch(() => {});
+            } else {
+              pauseIntentionally();
+            }
           }
           break;
 
@@ -1825,7 +1906,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           break;
 
         case 'PAUSE':
-          videoRef.current?.pause();
+          pauseIntentionally();
+          break;
+
+        case 'SET_CAST_PROTECTION':
+          castProtectionRef.current = Boolean(msg.payload.enabled);
+          setCastProtectionSetting(Boolean(msg.payload.enabled));
           break;
 
         case 'SEEK_TO':
@@ -1927,8 +2013,8 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
         case 'BRING_PLAYBACK_HERE':
           if (!embedded) {
+            pauseIntentionally();
             if (videoRef.current) {
-              videoRef.current.pause();
               videoRef.current.muted = true;
             }
             setIsPlaying(false);
@@ -2053,9 +2139,14 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         }
       } else if (data.type === 'PLAY') {
         if (embedded && isExternalActiveRef.current) return;
-        videoRef.current?.play().catch(() => {});
+        if (videoRef.current) {
+          intentionalPauseRef.current = false;
+          shouldBePlayingRef.current = true;
+          delete videoRef.current.dataset.intentionalPause;
+          videoRef.current.play().catch(() => {});
+        }
       } else if (data.type === 'PAUSE') {
-        videoRef.current?.pause();
+        pauseIntentionally();
       } else if (data.type === 'SEEK_TO' && Number.isFinite(data.payload?.time)) {
         if (videoRef.current) videoRef.current.currentTime = data.payload.time;
       } else if (data.type === 'SET_VOLUME') {
@@ -2221,11 +2312,17 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
   const onPlay = () => {
     if (embedded && isExternalActiveRef.current) {
+      pauseIntentionally();
       if (videoRef.current) {
-        if (!videoRef.current.paused) videoRef.current.pause();
         videoRef.current.muted = true;
       }
       return;
+    }
+    intentionalPauseRef.current = false;
+    shouldBePlayingRef.current = true;
+    clearAutoResumeTimer();
+    if (videoRef.current) {
+      delete videoRef.current.dataset.intentionalPause;
     }
     setIsPlaying(true);
     updatePipControlsState(
@@ -2239,11 +2336,20 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
   const onPlaying = () => {
     if (embedded && isExternalActiveRef.current) {
+      pauseIntentionally();
       if (videoRef.current) {
-        if (!videoRef.current.paused) videoRef.current.pause();
         videoRef.current.muted = true;
       }
       return;
+    }
+    intentionalPauseRef.current = false;
+    shouldBePlayingRef.current = true;
+    clearAutoResumeTimer();
+    if (Date.now() - lastUnintendedPauseAtRef.current > 2000) {
+      autoResumeAttemptsRef.current = 0;
+    }
+    if (videoRef.current) {
+      delete videoRef.current.dataset.intentionalPause;
     }
     setIsPlaying(true);
     setIsBuffering(false);
@@ -2260,8 +2366,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     );
   };
 
-  const onPause = () => {
-    if (embedded && isExternalActiveRef.current) return;
+  const finalizePauseState = () => {
     if (!videoRef.current || videoRef.current.paused) {
       setIsPlaying(false);
       setIsBuffering(false);
@@ -2296,6 +2401,77 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         videoRef.current?.muted
       );
     }
+  };
+
+  const onPause = () => {
+    if (embedded && isExternalActiveRef.current) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    const isNearEnd =
+      video.ended ||
+      (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration - 0.25);
+    const wasIntentional =
+      intentionalPauseRef.current ||
+      video.dataset.intentionalPause === '1' ||
+      isNearEnd ||
+      video.readyState < 2 ||
+      document.pictureInPictureElement === video;
+
+    if (castProtectionRef.current && shouldBePlayingRef.current && !wasIntentional) {
+      const now = Date.now();
+      if (now - lastUnintendedPauseAtRef.current > 5000) {
+        autoResumeAttemptsRef.current = 0;
+      }
+      lastUnintendedPauseAtRef.current = now;
+
+      const maxAttempts = 6;
+      const retryDelays = [0, 150, 350, 700, 1200, 2000];
+      if (autoResumeAttemptsRef.current < maxAttempts) {
+        autoResumeAttemptsRef.current += 1;
+        const delay = retryDelays[autoResumeAttemptsRef.current - 1] ?? 1000;
+
+        clearAutoResumeTimer();
+        const tryResume = () => {
+          autoResumeTimerRef.current = null;
+          const v = videoRef.current;
+          if (!v || !v.paused || intentionalPauseRef.current || !shouldBePlayingRef.current || v.ended) {
+            return;
+          }
+          if (embedded && isExternalActiveRef.current) return;
+          const playPromise = v.play();
+          if (playPromise !== undefined) {
+            playPromise.catch(() => {
+              if (
+                !intentionalPauseRef.current &&
+                shouldBePlayingRef.current &&
+                videoRef.current?.paused &&
+                !videoRef.current.ended
+              ) {
+                if (autoResumeAttemptsRef.current < maxAttempts) {
+                  autoResumeAttemptsRef.current += 1;
+                  const nextDelay = retryDelays[autoResumeAttemptsRef.current - 1] ?? 1000;
+                  autoResumeTimerRef.current = window.setTimeout(tryResume, nextDelay);
+                } else {
+                  shouldBePlayingRef.current = false;
+                  finalizePauseState();
+                }
+              }
+            });
+          }
+        };
+
+        if (delay === 0) {
+          tryResume();
+        } else {
+          autoResumeTimerRef.current = window.setTimeout(tryResume, delay);
+        }
+        return;
+      }
+    }
+
+    shouldBePlayingRef.current = false;
+    finalizePauseState();
   };
 
   const onSeeked = () => {
@@ -2334,6 +2510,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       }
       return;
     }
+    shouldBePlayingRef.current = false;
+    intentionalPauseRef.current = true;
+    clearAutoResumeTimer();
     setIsPlaying(false);
     syncChannel.post({
       type: 'STATE_CHANGE',
@@ -2483,6 +2662,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                     try {
                       const popoutVid = popout.document?.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
                       if (popoutVid) {
+                        popoutVid.dataset.intentionalPause = '1';
                         popoutVid.pause();
                         popoutVid.muted = true;
                       }
@@ -2586,11 +2766,14 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           resetHudTimeout();
           if (videoRef.current) {
             if (videoRef.current.paused) {
+              intentionalPauseRef.current = false;
+              shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
+              delete videoRef.current.dataset.intentionalPause;
               videoRef.current.play().catch((err) => {
                 console.error('Click play failed:', err);
               });
             } else {
-              videoRef.current.pause();
+              pauseIntentionally();
             }
           }
         }}
@@ -2868,8 +3051,11 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                   onClick={() => {
                     if (videoRef.current) {
                       if (isPlaying) {
-                        videoRef.current.pause();
+                        pauseIntentionally();
                       } else {
+                        intentionalPauseRef.current = false;
+                        shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
+                        delete videoRef.current.dataset.intentionalPause;
                         videoRef.current.play().catch((err) => {
                           console.error('Manual play failed:', err);
                         });
