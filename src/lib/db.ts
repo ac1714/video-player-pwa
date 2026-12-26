@@ -633,67 +633,357 @@ export async function incrementPlayCount(fileId: string): Promise<number> {
 
 // ---------------- FILE RENAMING (PWA & DISK) ----------------
 
+export interface PendingDiskRename {
+  fileId: string;
+  oldName: string;
+  oldRelativePath?: string;
+  newName: string;
+  updatedAt: number;
+}
+
+const PENDING_DISK_RENAMES_KEY = 'pwa_pending_disk_renames';
+
+export function getPendingDiskRenames(): PendingDiskRename[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(PENDING_DISK_RENAMES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePendingDiskRenames(list: PendingDiskRename[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (list.length === 0) localStorage.removeItem(PENDING_DISK_RENAMES_KEY);
+    else localStorage.setItem(PENDING_DISK_RENAMES_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+export function clearPendingDiskRenames(): void {
+  savePendingDiskRenames([]);
+}
+
+function recordPendingDiskRename(entry: PendingDiskRename): void {
+  const list = getPendingDiskRenames();
+  const idx = list.findIndex((p) => p.fileId === entry.fileId);
+  if (idx >= 0) {
+    // Keep the original on-disk oldName/oldRelativePath so committing finds the actual file on disk
+    list[idx] = {
+      ...list[idx],
+      newName: entry.newName,
+      updatedAt: entry.updatedAt,
+    };
+  } else {
+    list.push(entry);
+  }
+  savePendingDiskRenames(list);
+}
+
+function removePendingDiskRename(fileId: string): void {
+  const list = getPendingDiskRenames().filter((p) => p.fileId !== fileId);
+  savePendingDiskRenames(list);
+}
+
+function replaceFilenameInPath(relativePath: string | undefined, newName: string): string {
+  if (!relativePath) return newName;
+  const idx = relativePath.lastIndexOf('/');
+  if (idx === -1) return newName;
+  return `${relativePath.slice(0, idx + 1)}${newName}`;
+}
+
+async function ensureReadWritePermission(handle: any): Promise<boolean> {
+  if (!handle) return false;
+  try {
+    let perm = 'granted';
+    if (typeof handle.queryPermission === 'function') {
+      perm = await handle.queryPermission({ mode: 'readwrite' });
+    }
+    if (perm !== 'granted' && typeof handle.requestPermission === 'function') {
+      perm = await handle.requestPermission({ mode: 'readwrite' });
+    }
+    return perm === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+async function findParentDirAndFileHandle(
+  rootDir: FileSystemDirectoryHandle,
+  relativePath: string | undefined,
+  fileName: string
+): Promise<{ parentDir: FileSystemDirectoryHandle; fileHandle: FileSystemFileHandle } | null> {
+  // 1. Try walking relativePath segments first
+  if (relativePath && relativePath.includes('/')) {
+    const parts = relativePath.split('/').filter(Boolean);
+    const startIdx = parts[0]?.toLowerCase() === rootDir.name.toLowerCase() ? 1 : 0;
+    const subParts = parts.slice(startIdx);
+    if (subParts.length >= 1) {
+      try {
+        let dir = rootDir;
+        for (let i = 0; i < subParts.length - 1; i++) {
+          dir = await dir.getDirectoryHandle(subParts[i]);
+        }
+        const fh = await dir.getFileHandle(subParts[subParts.length - 1]);
+        return { parentDir: dir, fileHandle: fh };
+      } catch {}
+    }
+  }
+
+  // 2. Fallback: direct child lookup
+  try {
+    const fh = await rootDir.getFileHandle(fileName);
+    return { parentDir: rootDir, fileHandle: fh };
+  } catch {}
+
+  // 3. Recursive search by exact filename (case-insensitive)
+  const targetLower = fileName.toLowerCase();
+  const queue: FileSystemDirectoryHandle[] = [rootDir];
+  let visited = 0;
+  while (queue.length > 0 && visited < 400) {
+    const dir = queue.shift()!;
+    visited++;
+    try {
+      const entries = (dir as any).values ? (dir as any).values() : [];
+      for await (const entry of entries) {
+        if (entry.kind === 'file' && entry.name.toLowerCase() === targetLower) {
+          return { parentDir: dir, fileHandle: entry as FileSystemFileHandle };
+        }
+        if (entry.kind === 'directory') {
+          queue.push(entry as FileSystemDirectoryHandle);
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
+async function performDiskRenameInParent(
+  parentDir: FileSystemDirectoryHandle,
+  fileHandle: FileSystemFileHandle,
+  oldName: string,
+  newName: string
+): Promise<{ ok: boolean; newHandle?: FileSystemFileHandle }> {
+  // Try native FileSystemFileHandle.move() first (instant, atomic, zero copy)
+  if (typeof (fileHandle as any).move === 'function') {
+    try {
+      await (fileHandle as any).move(parentDir, newName);
+      return { ok: true, newHandle: fileHandle };
+    } catch {
+      try {
+        await (fileHandle as any).move(newName);
+        return { ok: true, newHandle: fileHandle };
+      } catch {}
+    }
+  }
+
+  // Fallback for browsers where .move() is unavailable: stream-copy to new file + remove old entry
+  try {
+    const sourceFile = await fileHandle.getFile();
+    const newHandle = await parentDir.getFileHandle(newName, { create: true });
+    const writable = await (newHandle as any).createWritable();
+    await sourceFile.stream().pipeTo(writable);
+    await parentDir.removeEntry(oldName);
+    return { ok: true, newHandle };
+  } catch (err) {
+    console.warn('Fallback copy+remove disk rename failed:', err);
+    return { ok: false };
+  }
+}
+
 export async function renameMediaFile(
   fileId: string,
   rawNewName: string
-): Promise<{ success: boolean; renamedOnDisk: boolean; finalName: string; message: string }> {
+): Promise<{ success: boolean; renamedOnDisk: boolean; finalName: string; message: string; needsPermission?: boolean }> {
   const file = await getMediaFile(fileId);
   if (!file) return { success: false, renamedOnDisk: false, finalName: rawNewName, message: 'File not found in library.' };
 
   const trimmed = rawNewName.trim();
   if (!trimmed) return { success: false, renamedOnDisk: false, finalName: file.name, message: 'Name cannot be empty.' };
 
+  // Reject path separators in filenames
+  const sanitized = trimmed.replace(/[\\/]/g, '-');
+
   // Ensure extension is preserved if user omitted it
   const origDot = file.name.lastIndexOf('.');
   const origExt = origDot !== -1 ? file.name.slice(origDot) : '';
-  const finalName = trimmed.includes('.') ? trimmed : `${trimmed}${origExt}`;
+  const finalName = sanitized.includes('.') ? sanitized : `${sanitized}${origExt}`;
 
+  if (finalName === file.name) {
+    return { success: true, renamedOnDisk: false, finalName, message: 'Name unchanged.' };
+  }
+
+  const oldName = file.name;
+  const oldRelativePath = file.relativePath;
   let renamedOnDisk = false;
+  let updatedHandle = file.handle;
 
-  // 1. Attempt to rename physical file on local filesystem via FileSystemFileHandle.move() if supported
+  // 1. Try direct FileSystemFileHandle.move() first
   if (file.handle && typeof (file.handle as any).move === 'function') {
-    try {
-      const handle = file.handle as any;
-      let perm = 'granted';
-      if (typeof handle.queryPermission === 'function') {
-        perm = await handle.queryPermission({ mode: 'readwrite' });
-      }
-      if (perm !== 'granted' && typeof handle.requestPermission === 'function') {
-        try {
-          perm = await handle.requestPermission({ mode: 'readwrite' });
-        } catch (permErr) {
-          console.warn('User dismissed or rejected readwrite permission for rename:', permErr);
-        }
-      }
-      if (perm === 'granted') {
-        await handle.move(finalName);
+    const granted = await ensureReadWritePermission(file.handle);
+    if (granted) {
+      try {
+        await (file.handle as any).move(finalName);
         renamedOnDisk = true;
+      } catch (diskErr) {
+        console.warn('Direct handle.move failed, trying parent directory handle:', diskErr);
       }
-    } catch (diskErr) {
-      console.warn('Physical file rename on disk failed or was not permitted:', diskErr);
     }
   }
 
-  // 2. Persist new name in IndexedDB
+  // 2. Fallback: locate via stored FileSystemDirectoryHandle(s) with readwrite permission
+  if (!renamedOnDisk) {
+    try {
+      const dirHandles = await getAllDirectoryHandles();
+      for (const dh of dirHandles) {
+        const granted = await ensureReadWritePermission(dh);
+        if (!granted) continue;
+        const found = await findParentDirAndFileHandle(dh, oldRelativePath, oldName);
+        if (found) {
+          const res = await performDiskRenameInParent(found.parentDir, found.fileHandle, found.fileHandle.name, finalName);
+          if (res.ok) {
+            renamedOnDisk = true;
+            if (res.newHandle) updatedHandle = res.newHandle;
+            break;
+          }
+        }
+      }
+    } catch (dirErr) {
+      console.warn('Directory-based disk rename failed:', dirErr);
+    }
+  }
+
+  // 3. Persist new name & updated relativePath in IndexedDB
   const updated: MediaFile = {
     ...file,
     name: finalName,
+    relativePath: replaceFilenameInPath(oldRelativePath, finalName),
+    handle: updatedHandle,
   };
   await saveMediaFile(updated);
 
-  // 3. Update memory registry
+  // 4. Update memory registry
   const mem = getMemoryFile(fileId);
   if (mem) {
-    registerMemoryFile(fileId, mem.file, file.handle);
+    registerMemoryFile(fileId, mem.file, updatedHandle);
+  }
+
+  // 5. Track pending disk sync if we couldn't rename on disk yet
+  if (renamedOnDisk) {
+    removePendingDiskRename(fileId);
+  } else {
+    recordPendingDiskRename({
+      fileId,
+      oldName,
+      oldRelativePath,
+      newName: finalName,
+      updatedAt: Date.now(),
+    });
   }
 
   return {
     success: true,
     renamedOnDisk,
     finalName,
+    needsPermission: !renamedOnDisk,
     message: renamedOnDisk
       ? `Renamed to "${finalName}" on disk and in library.`
-      : `Renamed to "${finalName}" in library.`,
+      : `Renamed to "${finalName}" in library. Grant folder write access to save to disk.`,
+  };
+}
+
+/**
+ * Prompts for readwrite permission on stored folder(s) (or opens showDirectoryPicker in readwrite mode)
+ * and commits all pending library renames to the actual local files on disk.
+ */
+export async function commitPendingDiskRenames(
+  explicitDirHandle?: FileSystemDirectoryHandle
+): Promise<{ committed: number; failed: number; total: number; message: string }> {
+  const pending = getPendingDiskRenames();
+  if (pending.length === 0) {
+    return { committed: 0, failed: 0, total: 0, message: 'No pending disk renames.' };
+  }
+
+  let dirHandles: FileSystemDirectoryHandle[] = [];
+  if (explicitDirHandle) {
+    await saveDirectoryHandle(explicitDirHandle.name, explicitDirHandle);
+    dirHandles = [explicitDirHandle];
+  } else {
+    dirHandles = await getAllDirectoryHandles();
+  }
+
+  // Ensure at least one writable directory handle (prompt user if needed)
+  const writableDirs: FileSystemDirectoryHandle[] = [];
+  for (const dh of dirHandles) {
+    if (await ensureReadWritePermission(dh)) {
+      writableDirs.push(dh);
+    }
+  }
+
+  if (writableDirs.length === 0 && typeof window !== 'undefined' && 'showDirectoryPicker' in window) {
+    try {
+      // @ts-expect-error showDirectoryPicker mode readwrite
+      const picked: FileSystemDirectoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      if (picked && (await ensureReadWritePermission(picked))) {
+        await saveDirectoryHandle(picked.name, picked);
+        writableDirs.push(picked);
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return { committed: 0, failed: pending.length, total: pending.length, message: 'Folder access cancelled.' };
+      }
+    }
+  }
+
+  if (writableDirs.length === 0) {
+    return {
+      committed: 0,
+      failed: pending.length,
+      total: pending.length,
+      message: 'Write permission is required to rename files on disk.',
+    };
+  }
+
+  let committed = 0;
+  const remaining: PendingDiskRename[] = [];
+
+  for (const item of pending) {
+    let done = false;
+    for (const dh of writableDirs) {
+      const found = await findParentDirAndFileHandle(dh, item.oldRelativePath, item.oldName);
+      if (found) {
+        const res = await performDiskRenameInParent(found.parentDir, found.fileHandle, found.fileHandle.name, item.newName);
+        if (res.ok) {
+          done = true;
+          committed++;
+          if (res.newHandle) {
+            const rec = await getMediaFile(item.fileId);
+            if (rec) {
+              await saveMediaFile({ ...rec, handle: res.newHandle });
+            }
+          }
+          break;
+        }
+      }
+    }
+    if (!done) {
+      remaining.push(item);
+    }
+  }
+
+  savePendingDiskRenames(remaining);
+
+  return {
+    committed,
+    failed: remaining.length,
+    total: pending.length,
+    message:
+      remaining.length === 0
+        ? `Saved ${committed} renamed file${committed === 1 ? '' : 's'} to disk!`
+        : `Saved ${committed} of ${pending.length} to disk (${remaining.length} not found in selected folder).`,
   };
 }
 
