@@ -2833,11 +2833,11 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     </button>
                     <button
                       onClick={() => handleSortColumn('duration')}
-                      className={`inline-flex items-center justify-end gap-0.5 w-14 transition cursor-pointer ${
+                      className={`inline-flex items-center justify-end gap-0.5 w-20 transition cursor-pointer ${
                         sortBy === 'duration' ? 'text-neutral-900 dark:text-white font-semibold' : 'hover:text-neutral-800 dark:hover:text-neutral-200'
                       }`}
                     >
-                      <span>Time</span>
+                      <span>Duration</span>
                       {sortBy === 'duration' && (sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />)}
                     </button>
                     {/* Spacer aligning with the 3 action buttons */}
@@ -2935,7 +2935,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                           {plays > 0 ? plays : ''}
                         </span>
 
-                        <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 w-14 text-right">
+                        <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 w-20 text-right">
                           {file.duration && file.duration > 0 ? formatTime(file.duration) : ''}
                         </span>
 
