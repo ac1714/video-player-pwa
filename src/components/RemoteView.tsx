@@ -449,45 +449,27 @@ export const RemoteView: React.FC = () => {
               </div>
             </div>
 
-            {/* Transport (matched across Management, Player Window & Remote: Prev, -1m, -10s, Play/Pause, +10s, +1m, Next) */}
-            <div className="mt-3 flex items-center justify-between gap-1">
+            {/* Transport (matched across Management, Player Window & Remote: Prev, Rewind 1m, Play/Pause, Forward 1m, Next) */}
+            <div className="mt-3 flex items-center justify-between">
               <TransportButton id="remote-prev-btn" label="Previous" onClick={() => send({ kind: 'prev' })}>
-                <SkipBack className="h-5 w-5" fill="currentColor" />
+                <SkipBack className="h-6 w-6" fill="currentColor" />
               </TransportButton>
               <TransportButton id="remote-back1m-btn" label="Back 1 minute" onClick={() => send({ kind: 'skip', delta: -60 })}>
-                <span className="flex flex-col items-center leading-none">
-                  <Rewind className="h-5 w-5" fill="currentColor" />
-                  <span className="text-[9px] font-bold text-neutral-400 mt-0.5">1m</span>
-                </span>
-              </TransportButton>
-              <TransportButton id="remote-back10-btn" label="Back 10 seconds" onClick={() => send({ kind: 'skip', delta: -10 })}>
-                <span className="relative">
-                  <RotateCcw className="h-6 w-6" />
-                  <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold pt-0.5">10</span>
-                </span>
+                <Rewind className="h-6 w-6" fill="currentColor" />
               </TransportButton>
               <button
                 id="remote-play-pause-btn"
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="h-[64px] w-[64px] shrink-0 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-black flex items-center justify-center shadow-[0_10px_40px_-8px_rgba(251,146,60,0.7)] active:scale-90 transition-transform duration-150"
+                className="h-[72px] w-[72px] shrink-0 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-black flex items-center justify-center shadow-[0_10px_40px_-8px_rgba(251,146,60,0.7)] active:scale-90 transition-transform duration-150"
               >
-                {isPlaying ? <Pause className="h-7 w-7" fill="currentColor" /> : <Play className="h-7 w-7 translate-x-0.5" fill="currentColor" />}
+                {isPlaying ? <Pause className="h-8 w-8" fill="currentColor" /> : <Play className="h-8 w-8 translate-x-0.5" fill="currentColor" />}
               </button>
-              <TransportButton id="remote-fwd10-btn" label="Forward 10 seconds" onClick={() => send({ kind: 'skip', delta: 10 })}>
-                <span className="relative">
-                  <RotateCw className="h-6 w-6" />
-                  <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold pt-0.5">10</span>
-                </span>
-              </TransportButton>
               <TransportButton id="remote-fwd1m-btn" label="Forward 1 minute" onClick={() => send({ kind: 'skip', delta: 60 })}>
-                <span className="flex flex-col items-center leading-none">
-                  <FastForward className="h-5 w-5" fill="currentColor" />
-                  <span className="text-[9px] font-bold text-neutral-400 mt-0.5">1m</span>
-                </span>
+                <FastForward className="h-6 w-6" fill="currentColor" />
               </TransportButton>
               <TransportButton id="remote-next-btn" label="Next" onClick={() => send({ kind: 'next' })}>
-                <SkipForward className="h-5 w-5" fill="currentColor" />
+                <SkipForward className="h-6 w-6" fill="currentColor" />
               </TransportButton>
             </div>
 

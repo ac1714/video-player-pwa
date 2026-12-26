@@ -2495,16 +2495,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               <Plus className="w-4 h-4" />
             </button>
             {showAddMenu && (
-              <div className="absolute right-0 top-10 z-50 w-44 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
+              <div className="absolute right-0 top-10 z-50 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 text-sm">
                 <button
                   id="import-folder-btn"
                   onClick={() => {
                     setShowAddMenu(false);
                     handleIngestFolder();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <FolderPlus className="w-3.5 h-3.5 text-neutral-400" />
+                  <FolderPlus className="w-4 h-4 text-neutral-400" />
                   <span>Import Folder</span>
                 </button>
                 <button
@@ -2513,9 +2513,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     setShowAddMenu(false);
                     handleIngestFiles();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <FilePlus className="w-3.5 h-3.5 text-neutral-400" />
+                  <FilePlus className="w-4 h-4 text-neutral-400" />
                   <span>Import Files</span>
                 </button>
                 <button
@@ -2524,9 +2524,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     setShowAddMenu(false);
                     setShowCreateModal(true);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <FolderHeart className="w-3.5 h-3.5 text-neutral-400" />
+                  <FolderHeart className="w-4 h-4 text-neutral-400" />
                   <span>New Playlist</span>
                 </button>
               </div>
@@ -2564,7 +2564,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               <MoreVertical className="w-4 h-4" />
             </button>
             {showMoreMenu && (
-              <div className="absolute right-0 top-10 z-50 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
+              <div className="absolute right-0 top-10 z-50 w-60 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 text-sm">
                 {onToggleSplitMode && (
                   <button
                     id="split-screen-toggle-btn"
@@ -2572,9 +2572,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                       setShowMoreMenu(false);
                       onToggleSplitMode();
                     }}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5 text-neutral-400" />
+                    <Eye className="w-4 h-4 text-neutral-400" />
                     <span>{isSplitMode ? 'Hide Video Preview' : 'Show Video Preview'}</span>
                   </button>
                 )}
@@ -2590,9 +2590,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(targetId, targetTime);
                     else handleOpenPopoutWindow(targetId);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <ExternalLink className="w-3.5 h-3.5 text-neutral-400" />
+                  <ExternalLink className="w-4 h-4 text-neutral-400" />
                   <span>Open Player Window</span>
                 </button>
                 <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
@@ -2602,9 +2602,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     setShowMoreMenu(false);
                     handleExportPlaylistsAndQueue();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-neutral-400" />
+                  <Download className="w-4 h-4 text-neutral-400" />
                   <span>Export Playlists</span>
                 </button>
                 <button
@@ -2613,9 +2613,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     setShowMoreMenu(false);
                     playlistImportInputRef.current?.click();
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-neutral-400" />
+                  <Upload className="w-4 h-4 text-neutral-400" />
                   <span>Import Playlists</span>
                 </button>
                 <button
@@ -2625,19 +2625,19 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     loadStorageStats();
                     setShowStorageModal(true);
                   }}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
                 >
-                  <HardDrive className="w-3.5 h-3.5 text-neutral-400" />
+                  <HardDrive className="w-4 h-4 text-neutral-400" />
                   <span>Storage &amp; Cache</span>
                 </button>
                 <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-                <div className="flex items-center justify-between px-2.5 py-1.5 text-neutral-500">
+                <div className="flex items-center justify-between px-3 py-2 text-neutral-500">
                   <span>Theme</span>
                   <ThemeToggle />
                 </div>
-                <div className="px-2.5 py-1 flex items-center justify-between text-[11px] text-neutral-400">
+                <div className="px-3 py-1.5 flex items-center justify-between text-xs text-neutral-400">
                   <PWAInstallButton />
-                  <span id="app-version-badge" className="font-mono ml-auto">{APP_VERSION}</span>
+                  <span id="app-version-badge" className="ml-auto">{APP_VERSION}</span>
                 </div>
               </div>
             )}
@@ -2688,20 +2688,20 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
             {/* Compact inline search, sort, and Queue All */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search…"
-                  className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-700"
+                  className="w-full pl-9 pr-8 py-2 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-700"
                 />
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
@@ -2710,7 +2710,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 id="catalog-sort-select"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-2.5 py-1.5 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-xs font-medium text-neutral-700 dark:text-neutral-300 outline-none cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-sm font-medium text-neutral-700 dark:text-neutral-300 outline-none cursor-pointer"
                 aria-label="Sort videos"
               >
                 <option value="name">A–Z</option>
@@ -2722,7 +2722,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               {mediaFiles.length > 0 && (
                 <button
                   onClick={handleAddAllToQueue}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer shrink-0"
+                  className="px-3 py-2 rounded-lg text-sm font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer shrink-0"
                   title="Queue all videos"
                 >
                   Queue all
@@ -2806,24 +2806,24 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   return (
                     <div
                       key={file.id}
-                      className={`group flex items-center justify-between gap-2.5 py-2.5 px-2 -mx-2 rounded-lg transition ${
+                      className={`group flex items-center justify-between gap-3 py-2.5 px-2.5 -mx-2.5 rounded-lg transition ${
                         isThisActive
                           ? 'bg-neutral-200/60 dark:bg-neutral-900/90'
                           : 'hover:bg-neutral-200/40 dark:hover:bg-neutral-900/50'
                       }`}
                     >
-                      {/* Left: Play & inline-editable title */}
+                      {/* Left: Play & single-line inline-editable title */}
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <button
                           onClick={() => handleAddToQueue(file.id, true)}
-                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
+                          className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
                             isThisActive
                               ? 'bg-amber-500 text-black'
                               : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
                           }`}
                           title="Play"
                         >
-                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
                         </button>
 
                         <div className="min-w-0 flex-1">
@@ -2845,10 +2845,10 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                 onBlur={() => commitInlineRename(file)}
                                 disabled={inlineSaving}
                                 autoFocus
-                                className="flex-1 min-w-0 px-2 py-0.5 text-sm font-medium rounded bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none"
+                                className="flex-1 min-w-0 px-2.5 py-1 text-sm font-medium rounded-md bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none"
                                 aria-label="Rename video"
                               />
-                              {ext && <span className="text-[11px] font-mono text-neutral-400 shrink-0">{ext}</span>}
+                              {ext && <span className="text-xs font-mono text-neutral-400 shrink-0">{ext}</span>}
                               <button
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => commitInlineRename(file)}
@@ -2856,7 +2856,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                 className="p-1 text-emerald-500 hover:text-emerald-400 cursor-pointer"
                                 title="Save"
                               >
-                                <Check className="w-3.5 h-3.5" />
+                                <Check className="w-4 h-4" />
                               </button>
                               <button
                                 onMouseDown={(e) => e.preventDefault()}
@@ -2864,11 +2864,11 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                 className="p-1 text-neutral-400 hover:text-neutral-200 cursor-pointer"
                                 title="Cancel"
                               >
-                                <X className="w-3.5 h-3.5" />
+                                <X className="w-4 h-4" />
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0">
                               <span
                                 onClick={() => startInlineRename(file)}
                                 className={`text-sm truncate cursor-text rounded px-1 -mx-1 hover:bg-neutral-200/70 dark:hover:bg-neutral-800/80 transition ${
@@ -2878,108 +2878,101 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                               >
                                 {file.name}
                               </span>
+                              {inQueue && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="In Queue" />
+                              )}
                               {isPendingDisk && (
                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" title="Pending disk rename" />
                               )}
                             </div>
                           )}
-
-                          <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 tabular-nums mt-0.5">
-                            {file.duration && file.duration > 0 ? <span>{formatTime(file.duration)}</span> : null}
-                            {file.duration && file.duration > 0 ? <span>·</span> : null}
-                            <span>{(file.size / (1024 * 1024)).toFixed(0)} MB</span>
-                            {(file.playCount || 0) > 0 && (
-                              <>
-                                <span>·</span>
-                                <span>{file.playCount} {file.playCount === 1 ? 'play' : 'plays'}</span>
-                              </>
-                            )}
-                            {inQueue && (
-                              <>
-                                <span>·</span>
-                                <span className="text-emerald-600 dark:text-emerald-400">Queued</span>
-                              </>
-                            )}
-                          </div>
                         </div>
                       </div>
 
-                      {/* Right: Hover-revealed minimal actions */}
-                      <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => handleAddToQueue(file.id, false, false)}
-                          className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                          title="Add to Queue"
-                        >
-                          <ListPlus className="w-4 h-4" />
-                        </button>
+                      {/* Right: Readable duration + minimal hover actions */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {file.duration && file.duration > 0 ? (
+                          <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 min-w-[3.25rem] text-right">
+                            {formatTime(file.duration)}
+                          </span>
+                        ) : null}
 
-                        <button
-                          onClick={() => setFileToAddToPlaylist(file)}
-                          className="p-1.5 rounded-md text-neutral-400 hover:text-amber-500 transition cursor-pointer"
-                          title="Add to Playlist"
-                        >
-                          <FolderHeart className="w-4 h-4" />
-                        </button>
-
-                        <div className="relative" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
                           <button
-                            onClick={() => setOpenFileMenuId(isMenuOpen ? null : file.id)}
+                            onClick={() => handleAddToQueue(file.id, false, false)}
                             className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                            title="More"
-                            aria-label="More actions"
+                            title="Add to Queue"
                           >
-                            <MoreVertical className="w-4 h-4" />
+                            <ListPlus className="w-4 h-4" />
                           </button>
 
-                          {isMenuOpen && (
-                            <div className="absolute right-0 top-8 z-40 w-44 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
-                              <button
-                                onClick={() => {
-                                  handleAddToQueue(file.id, false, true);
-                                  setOpenFileMenuId(null);
-                                }}
-                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
-                              >
-                                <SkipForward className="w-3.5 h-3.5 text-neutral-400" />
-                                <span>Play Next</span>
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setOpenFileMenuId(null);
-                                  const isActiveNow = file.id === (activeTrackIdRef.current || activeTrackId);
-                                  const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-                                  const targetTime = isActiveNow
-                                    ? ((videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0) ? videoEl.currentTime : (currentTimeRef.current || currentTime || 0))
-                                    : 0;
-                                  if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(file.id, targetTime);
-                                  else handleOpenPopoutWindow(file.id);
-                                }}
-                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5 text-neutral-400" />
-                                <span>Open Player Window</span>
-                              </button>
-                              <button
-                                onClick={() => startInlineRename(file)}
-                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
-                              >
-                                <Edit2 className="w-3.5 h-3.5 text-neutral-400" />
-                                <span>Rename</span>
-                              </button>
-                              <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-                              <button
-                                onClick={() => {
-                                  setOpenFileMenuId(null);
-                                  handleDeleteMediaFile(file.id, file.name);
-                                }}
-                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-left cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Remove</span>
-                              </button>
-                            </div>
-                          )}
+                          <button
+                            onClick={() => setFileToAddToPlaylist(file)}
+                            className="p-1.5 rounded-md text-neutral-400 hover:text-amber-500 transition cursor-pointer"
+                            title="Add to Playlist"
+                          >
+                            <FolderHeart className="w-4 h-4" />
+                          </button>
+
+                          <div className="relative" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() => setOpenFileMenuId(isMenuOpen ? null : file.id)}
+                              className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
+                              title="More"
+                              aria-label="More actions"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+
+                            {isMenuOpen && (
+                              <div className="absolute right-0 top-9 z-40 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 text-sm">
+                                <button
+                                  onClick={() => {
+                                    handleAddToQueue(file.id, false, true);
+                                    setOpenFileMenuId(null);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
+                                >
+                                  <SkipForward className="w-4 h-4 text-neutral-400" />
+                                  <span>Play Next</span>
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setOpenFileMenuId(null);
+                                    const isActiveNow = file.id === (activeTrackIdRef.current || activeTrackId);
+                                    const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
+                                    const targetTime = isActiveNow
+                                      ? ((videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0) ? videoEl.currentTime : (currentTimeRef.current || currentTime || 0))
+                                      : 0;
+                                    if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(file.id, targetTime);
+                                    else handleOpenPopoutWindow(file.id);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
+                                >
+                                  <ExternalLink className="w-4 h-4 text-neutral-400" />
+                                  <span>Open Player Window</span>
+                                </button>
+                                <button
+                                  onClick={() => startInlineRename(file)}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
+                                >
+                                  <Edit2 className="w-4 h-4 text-neutral-400" />
+                                  <span>Rename</span>
+                                </button>
+                                <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+                                <button
+                                  onClick={() => {
+                                    setOpenFileMenuId(null);
+                                    handleDeleteMediaFile(file.id, file.name);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-left cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                  <span>Remove</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -3362,19 +3355,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                           >
                             {file.name}
                           </p>
-                          <div className="flex items-center gap-1.5 text-[11px] tabular-nums text-neutral-500">
-                            {file.duration && file.duration > 0 ? (
-                              <>
-                                <span>{formatTime(file.duration)}</span>
-                                <span>·</span>
-                              </>
-                            ) : null}
-                            <span>{(file.size / (1024 * 1024)).toFixed(0)} MB</span>
-                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-0.5 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-2 shrink-0">
+                        {file.duration && file.duration > 0 ? (
+                          <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 min-w-[3.25rem] text-right">
+                            {formatTime(file.duration)}
+                          </span>
+                        ) : null}
+                        <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
                         <button
                           disabled={idx === 0}
                           onClick={() => handleMoveQueueItemToTop(idx)}
@@ -3406,6 +3396,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -3432,8 +3423,8 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
           </div>
 
           {/* Transport Controls & Scrubber */}
-          <div className="flex-1 w-full max-w-xl flex flex-col items-center gap-1">
-            <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex-1 w-full max-w-xl flex flex-col items-center gap-1.5">
+            <div className="flex items-center gap-3">
               <button
                 id="ctrl-prev-btn"
                 onClick={handlePlayPrev}
@@ -3446,21 +3437,10 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               <button
                 id="ctrl-rewind-1m-btn"
                 onClick={() => handleSkip(-60)}
-                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
-                title="Back 1m"
+                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
+                title="Back 1 Minute"
               >
-                <Rewind className="w-3.5 h-3.5 fill-current" />
-                <span className="hidden sm:inline">1m</span>
-              </button>
-
-              <button
-                id="ctrl-back-10s-btn"
-                onClick={() => handleSkip(-10)}
-                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer relative flex items-center justify-center"
-                title="Back 10s"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span className="absolute text-[7px] font-bold pt-0.5">10</span>
+                <Rewind className="w-4 h-4 fill-current" />
               </button>
 
               <button
@@ -3472,34 +3452,23 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     dispatchPlay();
                   }
                 }}
-                className="w-8 h-8 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-black flex items-center justify-center transition active:scale-95 cursor-pointer"
+                className="w-9 h-9 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-black flex items-center justify-center transition active:scale-95 cursor-pointer"
                 title={playerState === 'playing' ? 'Pause' : 'Play'}
               >
                 {playerState === 'playing' ? (
-                  <Pause className="w-3.5 h-3.5 fill-current" />
+                  <Pause className="w-4 h-4 fill-current" />
                 ) : (
-                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
                 )}
-              </button>
-
-              <button
-                id="ctrl-fwd-10s-btn"
-                onClick={() => handleSkip(10)}
-                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer relative flex items-center justify-center"
-                title="Forward 10s"
-              >
-                <RotateCw className="w-4 h-4" />
-                <span className="absolute text-[7px] font-bold pt-0.5">10</span>
               </button>
 
               <button
                 id="ctrl-forward-1m-btn"
                 onClick={() => handleSkip(60)}
-                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
-                title="Forward 1m"
+                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
+                title="Forward 1 Minute"
               >
-                <span className="hidden sm:inline">1m</span>
-                <FastForward className="w-3.5 h-3.5 fill-current" />
+                <FastForward className="w-4 h-4 fill-current" />
               </button>
 
               <button
@@ -3521,13 +3490,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 }`}
                 title={isLooping ? 'Loop On' : 'Loop Off'}
               >
-                <Repeat className="w-3.5 h-3.5" />
+                <Repeat className="w-4 h-4" />
               </button>
             </div>
 
             {/* Scrubber */}
             <div className="w-full flex items-center gap-2.5">
-              <span className="text-xs font-sans font-medium tabular-nums text-neutral-500 dark:text-neutral-400 w-11 text-right select-none">
+              <span className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400 w-12 text-right select-none">
                 {formatTime(isScrubbing ? scrubTime : currentTime)}
               </span>
               <input
@@ -3559,27 +3528,32 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 }}
                 className="flex-1 h-1 accent-neutral-900 dark:accent-white bg-neutral-200 dark:bg-neutral-800 rounded-lg cursor-pointer"
               />
-              <span className="text-xs font-sans font-medium tabular-nums text-neutral-500 dark:text-neutral-400 w-11 select-none">
+              <span className="text-sm tabular-nums text-neutral-500 dark:text-neutral-400 w-12 select-none">
                 {formatTime(duration)}
               </span>
             </div>
           </div>
 
           {/* Volume & Autoplay */}
-          <div className="flex items-center justify-end gap-3 sm:gap-4 w-full md:w-1/4">
-            {/* Autoplay Toggle */}
-            <label className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-neutral-600 dark:text-neutral-300 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoPlayNext}
-                onChange={(e) => {
-                  setAutoPlayNext(e.target.checked);
-                  setAutoPlaySetting(e.target.checked);
-                }}
-                className="accent-neutral-900 dark:accent-white rounded cursor-pointer"
-              />
-              <span className="hidden sm:inline">Autoplay</span>
-            </label>
+          <div className="flex items-center justify-end gap-4 w-full md:w-1/4">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !autoPlayNext;
+                setAutoPlayNext(next);
+                setAutoPlaySetting(next);
+                syncChannel.post({ type: 'AUTOPLAY_CHANGE', payload: { autoPlay: next } });
+              }}
+              className={`hidden sm:inline-flex items-center gap-1.5 text-sm font-medium transition cursor-pointer select-none ${
+                autoPlayNext
+                  ? 'text-neutral-900 dark:text-white'
+                  : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200'
+              }`}
+              title={autoPlayNext ? 'Autoplay On' : 'Autoplay Off'}
+            >
+              <span className={`w-2 h-2 rounded-full transition ${autoPlayNext ? 'bg-amber-500' : 'bg-neutral-500/40'}`} />
+              <span>Autoplay</span>
+            </button>
 
             {/* Volume Control */}
             <div className="flex items-center gap-2">
@@ -3604,7 +3578,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 onChange={(e) => dispatchVolume(parseFloat(e.target.value), false)}
                 className="w-16 h-1 accent-neutral-900 dark:accent-white bg-neutral-200 dark:bg-neutral-800 rounded-lg cursor-pointer"
               />
-              <span className="text-[11px] font-sans font-medium tabular-nums text-neutral-400 select-none w-7 text-right">
+              <span className="text-xs tabular-nums text-neutral-400 select-none w-8 text-right">
                 {isMuted ? '0%' : `${Math.round(volume * 100)}%`}
               </span>
             </div>

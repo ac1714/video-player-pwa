@@ -3216,22 +3216,10 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                 <button
                   id="player-rewind-1m-btn"
                   onClick={() => handleSkip(-60)}
-                  className="px-2 py-1.5 sm:py-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 flex items-center gap-0.5 text-[10px] font-bold"
-                  title="Back 1 Minute (-60s)"
+                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
+                  title="Back 1 Minute"
                 >
-                  <Rewind className="w-3.5 h-3.5 fill-current" />
-                  <span className="hidden sm:inline">1m</span>
-                </button>
-
-                {/* Back 10s Button */}
-                <button
-                  id="player-back-10s-btn"
-                  onClick={() => handleSkip(-10)}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 relative flex items-center justify-center"
-                  title="Back 10 Seconds (-10s)"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span className="absolute text-[7px] font-bold pt-0.5">10</span>
+                  <Rewind className="w-4 h-4 fill-current" />
                 </button>
 
                 {/* Play/Pause Button */}
@@ -3257,26 +3245,14 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" fill="currentColor" />}
                 </button>
 
-                {/* Forward 10s Button */}
-                <button
-                  id="player-fwd-10s-btn"
-                  onClick={() => handleSkip(10)}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 relative flex items-center justify-center"
-                  title="Forward 10 Seconds (+10s)"
-                >
-                  <RotateCw className="w-4 h-4" />
-                  <span className="absolute text-[7px] font-bold pt-0.5">10</span>
-                </button>
-
                 {/* Fast Forward 1m Button */}
                 <button
                   id="player-forward-1m-btn"
                   onClick={() => handleSkip(60)}
-                  className="px-2 py-1.5 sm:py-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 flex items-center gap-0.5 text-[10px] font-bold"
-                  title="Forward 1 Minute (+60s)"
+                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
+                  title="Forward 1 Minute"
                 >
-                  <span className="hidden sm:inline">1m</span>
-                  <FastForward className="w-3.5 h-3.5 fill-current" />
+                  <FastForward className="w-4 h-4 fill-current" />
                 </button>
 
                 {/* Next Track Button */}
