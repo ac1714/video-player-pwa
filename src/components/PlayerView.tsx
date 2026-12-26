@@ -1994,27 +1994,6 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           pauseIntentionally();
           break;
 
-        case 'TIME_UPDATE':
-          if (embedded && isExternalActiveRef.current && mirrorPlaybackRef.current && msg.payload?.isPopout) {
-            latestExternalTimeRef.current = msg.payload.currentTime;
-            if (msg.payload.trackId) latestExternalTrackIdRef.current = msg.payload.trackId;
-            if (msg.payload.trackId && currentTrackRef.current?.id !== msg.payload.trackId) {
-              loadTrackById(msg.payload.trackId, true, undefined, msg.payload.currentTime, undefined, !mirrorAudioRef.current);
-            } else if (videoRef.current && videoRef.current.readyState >= 1) {
-              const drift = Math.abs(videoRef.current.currentTime - msg.payload.currentTime);
-              if (drift > 0.85) {
-                try {
-                  videoRef.current.currentTime = msg.payload.currentTime;
-                } catch {}
-              }
-              if (videoRef.current.paused && !intentionalPauseRef.current) {
-                videoRef.current.muted = !mirrorAudioRef.current;
-                videoRef.current.play().catch(() => {});
-              }
-            }
-          }
-          break;
-
         case 'SET_CAST_PROTECTION':
           castProtectionRef.current = Boolean(msg.payload.enabled);
           setCastMode(Boolean(msg.payload.enabled));
@@ -2049,8 +2028,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                 wasAutoplayMutedRef.current = false;
                 setShowAutoplayUnmutePrompt(false);
               }
+            } else if (mirrorPlaybackRef.current) {
+              // Dual playback: keep playing in sync; follow mirror audio toggle
+              videoRef.current.volume = msg.payload.volume;
+              videoRef.current.muted = !mirrorAudioRef.current || msg.payload.muted;
             } else {
-              // Embedded preview MUST remain 100% muted and paused while dedicated tab is playing
+              // Non-mirrored embedded preview stays muted and paused while dedicated tab is playing
               videoRef.current.muted = true;
               if (!videoRef.current.paused) videoRef.current.pause();
             }
@@ -2072,14 +2055,32 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           }
           break;
 
-
         case 'PLAYER_CONNECTED':
           if (embedded && msg.payload?.isPopout) {
             isExternalActiveRef.current = true;
             setInternalExternalActive(true);
             if (videoRef.current) {
-              if (!videoRef.current.paused) videoRef.current.pause();
-              videoRef.current.muted = true;
+              if (mirrorPlaybackRef.current) {
+                videoRef.current.muted = !mirrorAudioRef.current;
+              } else {
+                if (!videoRef.current.paused) videoRef.current.pause();
+                videoRef.current.muted = true;
+              }
+            }
+          }
+          break;
+
+        case 'STATE_CHANGE':
+          if (embedded && isExternalActiveRef.current && mirrorPlaybackRef.current && msg.payload?.isPopout && videoRef.current) {
+            if (msg.payload.state === 'playing') {
+              intentionalPauseRef.current = false;
+              delete videoRef.current.dataset.intentionalPause;
+              videoRef.current.muted = !mirrorAudioRef.current;
+              if (videoRef.current.paused && videoRef.current.src && videoRef.current.src !== window.location.href) {
+                videoRef.current.play().catch(() => {});
+              }
+            } else if (msg.payload.state === 'paused') {
+              pauseIntentionally();
             }
           }
           break;
@@ -2088,7 +2089,22 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           if (embedded && msg.payload?.isPopout) {
             isExternalActiveRef.current = true;
             setInternalExternalActive(true);
-            if (videoRef.current) {
+            if (mirrorPlaybackRef.current) {
+              if (msg.payload.trackId && currentTrackRef.current?.id !== msg.payload.trackId) {
+                loadTrackById(msg.payload.trackId, true, undefined, msg.payload.currentTime, undefined, !mirrorAudioRef.current);
+              } else if (videoRef.current && videoRef.current.readyState >= 1) {
+                const drift = Math.abs(videoRef.current.currentTime - msg.payload.currentTime);
+                if (drift > 0.85) {
+                  try {
+                    videoRef.current.currentTime = msg.payload.currentTime;
+                  } catch {}
+                }
+                videoRef.current.muted = !mirrorAudioRef.current;
+                if (videoRef.current.paused && !intentionalPauseRef.current) {
+                  videoRef.current.play().catch(() => {});
+                }
+              }
+            } else if (videoRef.current) {
               if (!videoRef.current.paused) videoRef.current.pause();
               videoRef.current.muted = true;
             }
@@ -2105,7 +2121,18 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           if (embedded && msg.payload?.isPopout) {
             isExternalActiveRef.current = true;
             setInternalExternalActive(true);
-            if (videoRef.current) {
+            if (mirrorPlaybackRef.current) {
+              if (msg.payload.trackId && currentTrackRef.current?.id !== msg.payload.trackId) {
+                loadTrackById(msg.payload.trackId, msg.payload.state === 'playing', undefined, msg.payload.currentTime, undefined, !mirrorAudioRef.current);
+              } else if (videoRef.current) {
+                videoRef.current.muted = !mirrorAudioRef.current;
+                if (msg.payload.state === 'playing' && videoRef.current.paused && !intentionalPauseRef.current) {
+                  videoRef.current.play().catch(() => {});
+                } else if (msg.payload.state === 'paused' && !videoRef.current.paused) {
+                  pauseIntentionally();
+                }
+              }
+            } else if (videoRef.current) {
               if (!videoRef.current.paused) videoRef.current.pause();
               videoRef.current.muted = true;
             }
@@ -2240,13 +2267,16 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           videoRef.current.src !== window.location.href;
 
         if (!isAlreadyLoaded) {
-          if (!embedded || !isExternalActiveRef.current) {
+          if (!embedded || !isExternalActiveRef.current || mirrorPlaybackRef.current) {
             playMediaBlob(fileRec, blob, true);
           }
         }
       } else if (data.type === 'PLAY') {
-        if (embedded && isExternalActiveRef.current) return;
+        if (embedded && isExternalActiveRef.current && !mirrorPlaybackRef.current) return;
         if (videoRef.current) {
+          if (embedded && isExternalActiveRef.current) {
+            videoRef.current.muted = !mirrorAudioRef.current;
+          }
           intentionalPauseRef.current = false;
           shouldBePlayingRef.current = true;
           delete videoRef.current.dataset.intentionalPause;

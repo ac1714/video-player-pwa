@@ -1017,13 +1017,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
   const handleOpenPopoutWindow = (trackIdToOpen?: string) => {
     const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-    if (videoEl) {
-      try {
-        videoEl.dataset.intentionalPause = '1';
-        if (!videoEl.paused) videoEl.pause();
-        videoEl.muted = true;
-      } catch {}
-    }
     const targetTime = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
       ? videoEl.currentTime
       : (currentTimeRef.current || currentTime || 0);
@@ -2443,14 +2436,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 ? videoEl.currentTime
                 : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
               const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-              
-              if (videoEl) {
-                try {
-                  videoEl.dataset.intentionalPause = '1';
-                  if (!videoEl.paused) videoEl.pause();
-                  videoEl.muted = true;
-                } catch {}
-              }
 
               if (onOpenPlayerInNewTab) {
                 onOpenPlayerInNewTab(targetId, targetTime);
@@ -2458,7 +2443,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 handleOpenPopoutWindow(targetId);
               }
 
-              setStatusNotice('Opening dedicated video player in a new browser tab...');
+              setStatusNotice('Opening Player Window (playing in both windows)...');
             }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-semibold transition cursor-pointer shadow-sm active:scale-95"
             title="Open dedicated Video Player in a new browser tab"
@@ -3662,14 +3647,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     ? videoEl.currentTime
                     : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
                   const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-                  
-                  if (videoEl) {
-                    try {
-                      videoEl.dataset.intentionalPause = '1';
-                      if (!videoEl.paused) videoEl.pause();
-                      videoEl.muted = true;
-                    } catch {}
-                  }
 
                   if (onOpenPlayerInNewTab) {
                     onOpenPlayerInNewTab(targetId, targetTime);
@@ -3677,7 +3654,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     handleOpenPopoutWindow(targetId);
                   }
 
-                  setStatusNotice('Opening video player in new tab...');
+                  setStatusNotice('Opening Player Window (playing in both windows)...');
                 }}
                 className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:text-amber-500 hover:border-amber-500/50 dark:hover:text-amber-400 transition cursor-pointer inline-flex items-center justify-center"
                 title="Open video player in a new browser tab"
