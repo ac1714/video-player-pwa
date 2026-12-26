@@ -1609,14 +1609,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         case 'K':
           e.preventDefault();
           if (videoRef.current) {
-            if (videoRef.current.paused) {
-              intentionalPauseRef.current = false;
-              shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
-              delete videoRef.current.dataset.intentionalPause;
-              videoRef.current.play().catch(() => {});
-            } else {
-              pauseIntentionally();
-            }
+            syncChannel.post({ type: videoRef.current.paused ? 'PLAY' : 'PAUSE' });
           }
           break;
 
@@ -1958,6 +1951,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
             return;
           }
           if (videoRef.current) {
+            intentionalPauseRef.current = false;
+            shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
+            delete videoRef.current.dataset.intentionalPause;
             if (embedded && isExternalActiveRef.current) {
               videoRef.current.muted = !mirrorAudioRef.current;
             }
@@ -1966,7 +1962,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
               if (state.trackId) {
                 loadTrackById(state.trackId, true);
               }
-            } else {
+            } else if (videoRef.current.paused) {
               videoRef.current.play().catch((err) => {
                 console.warn('Play triggered failed, attempting muted playback:', err);
                 if (videoRef.current) {
@@ -1992,6 +1988,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
         case 'PAUSE':
           pauseIntentionally();
+          setIsPlaying(false);
           break;
 
         case 'SET_CAST_PROTECTION':
@@ -2920,16 +2917,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         onClick={() => {
           resetHudTimeout();
           if (videoRef.current) {
-            if (videoRef.current.paused) {
-              intentionalPauseRef.current = false;
-              shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
-              delete videoRef.current.dataset.intentionalPause;
-              videoRef.current.play().catch((err) => {
-                console.error('Click play failed:', err);
-              });
-            } else {
-              pauseIntentionally();
-            }
+            syncChannel.post({ type: videoRef.current.paused ? 'PLAY' : 'PAUSE' });
           }
         }}
         className={`w-full h-full ${
@@ -3168,11 +3156,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           <div className="self-center pointer-events-auto">
             <button
               id="player-center-play-btn"
-              onClick={() => {
-                videoRef.current?.play().catch((err) => {
-                  console.error('Central play failed:', err);
-                });
-              }}
+              onClick={() => syncChannel.post({ type: 'PLAY' })}
               className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center shadow-2xl transition transform hover:scale-105 active:scale-95 cursor-pointer"
               title="Play"
             >
@@ -3226,18 +3210,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                 <button
                   id="player-play-pause-btn"
                   onClick={() => {
-                    if (videoRef.current) {
-                      if (isPlaying) {
-                        pauseIntentionally();
-                      } else {
-                        intentionalPauseRef.current = false;
-                        shouldBePlayingRef.current = !embedded || !isExternalActiveRef.current;
-                        delete videoRef.current.dataset.intentionalPause;
-                        videoRef.current.play().catch((err) => {
-                          console.error('Manual play failed:', err);
-                        });
-                      }
-                    }
+                    syncChannel.post({ type: isPlaying ? 'PAUSE' : 'PLAY' });
                   }}
                   className="p-1.5 sm:p-2 rounded-xl bg-white text-black hover:bg-neutral-200 transition cursor-pointer active:scale-95 shadow-md"
                   title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
