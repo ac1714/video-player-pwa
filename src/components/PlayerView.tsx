@@ -2698,7 +2698,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     }
   };
 
-  // Mouse idle HUD auto-hide with controls hover and scrubbing protection
+  // Mouse idle HUD auto-hide (fast 1.2s hide for distraction-free viewing & casting)
   const resetHudTimeout = useCallback(() => {
     setShowHud(true);
     if (hudTimeoutRef.current) {
@@ -2708,11 +2708,24 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       if (isPlaying && !isHoveringControlsRef.current && !isScrubbingRef.current) {
         setShowHud(false);
       }
-    }, 3500);
+    }, 1200);
   }, [isPlaying]);
+
+  useEffect(() => {
+    if (isPlaying && !embedded) {
+      resetHudTimeout();
+    }
+  }, [isPlaying, embedded, resetHudTimeout]);
 
   const handleMouseMove = () => {
     resetHudTimeout();
+  };
+
+  const handleMouseLeaveContainer = () => {
+    if (isPlaying && !isScrubbingRef.current && !showQueueOverlay) {
+      if (hudTimeoutRef.current) window.clearTimeout(hudTimeoutRef.current);
+      setShowHud(false);
+    }
   };
 
   const formatTime = (secs: number) => {
@@ -2736,6 +2749,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       ref={containerRef}
       id="pwa-player-container"
       onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeaveContainer}
       onPointerDown={handleMouseMove}
       onTouchStart={handleMouseMove}
       className={`w-full h-full bg-black overflow-hidden flex items-center justify-center select-none ${
@@ -3035,138 +3049,45 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         </div>
       )}
 
-      {/* Floating Minimal HUD Overlay (Dedicated Player Window only — embedded preview stays completely frameless) */}
+      {/* Cinema HUD Overlay (Dedicated Player Window only — embedded preview stays completely frameless) */}
       {!embedded && (
       <div
-        className={`absolute inset-0 pointer-events-none flex flex-col justify-between p-4 md:p-6 transition-opacity duration-300 z-20 ${
+        className={`absolute inset-0 pointer-events-none flex flex-col justify-between transition-opacity duration-200 z-20 ${
           showHud || !isPlaying
-            ? 'opacity-100 pointer-events-none visible'
-            : 'opacity-0 pointer-events-none invisible'
+            ? 'opacity-100 visible'
+            : 'opacity-0 invisible'
         }`}
       >
-        {/* Top Header Bar */}
+        {/* Top Gradient: Clean video title only */}
         <div
-          onMouseEnter={() => {
-            isHoveringControlsRef.current = true;
-            if (hudTimeoutRef.current) window.clearTimeout(hudTimeoutRef.current);
-          }}
-          onMouseLeave={() => {
-            isHoveringControlsRef.current = false;
-            resetHudTimeout();
-          }}
-          className={`flex items-center justify-between transition-opacity duration-200 ${
+          className={`bg-gradient-to-b from-black/80 via-black/35 to-transparent px-6 pt-5 pb-12 transition-opacity duration-150 ${
             showHud || !isPlaying ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
-          <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-neutral-800 px-3 py-1.5 rounded-xl text-xs">
-            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-semibold text-white">{embedded ? 'Preview' : 'Player Window'}</span>
-            {displayTrack && (
-              <>
-                <span className="text-neutral-600">•</span>
-                <span className="text-neutral-300 font-medium text-xs truncate max-w-[220px]">
-                  {displayTrack.name}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Chromecast Optimization Toggle (Wake Lock + Audio-Focus Shield + Clean Canvas) */}
-            {!embedded && (
-              <button
-                id="player-cast-mode-btn"
-                onClick={toggleCastMode}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition cursor-pointer text-xs font-semibold ${
-                  castMode
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-md'
-                    : 'bg-black/80 hover:bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-white'
-                }`}
-                title={
-                  castMode
-                    ? `Cast Mode On: Screen stays awake${wakeLockActive ? ' (Wake Lock active)' : ''} & playback is shielded from background tab pauses`
-                    : 'Enable Cast Mode (Screen Wake Lock + background pause protection for Chromecast)'
-                }
-              >
-                <Cast className="w-3.5 h-3.5" />
-                <span>{castMode ? (wakeLockActive ? 'Cast Ready' : 'Cast Mode') : 'Cast Off'}</span>
-              </button>
-            )}
-
-            {/* Aspect Ratio / Fit Mode Button */}
-            <button
-              id="player-fit-mode-btn"
-              onClick={cycleFitMode}
-              className={`p-2 rounded-xl bg-black/80 hover:bg-neutral-900 border transition cursor-pointer ${
-                fitMode !== 'contain'
-                  ? 'border-amber-400 text-amber-400'
-                  : 'border-neutral-800 text-neutral-300 hover:text-white'
-              }`}
-              title={`Aspect Ratio: ${fitMode.toUpperCase()} (Click to cycle Fit, Fill, Stretch)`}
-            >
-              <Expand className="w-4 h-4" />
-            </button>
-
-            {/* Picture-in-Picture Control */}
-            {pipSupported && (
-              <button
-                id="player-pip-btn"
-                onClick={togglePiP}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition cursor-pointer text-xs font-semibold ${
-                  isPiP
-                    ? 'bg-amber-500 text-black border-amber-400 shadow-md'
-                    : 'bg-black/80 hover:bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white'
-                }`}
-                title={isPiP ? 'Exit Picture-in-Picture (I)' : 'Enter Picture-in-Picture (I)'}
-              >
-                <PictureInPicture2 className="w-4 h-4 text-amber-400" />
-                <span>{isPiP ? 'Exit PiP' : 'PiP'}</span>
-              </button>
-            )}
-
-            {/* Queue Overlay Toggle Button (New tab / Standalone player) */}
-            {!embedded && (
-              <button
-                id="player-queue-btn"
-                onClick={() => setShowQueueOverlay((prev) => !prev)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition cursor-pointer text-xs font-semibold ${
-                  showQueueOverlay
-                    ? 'bg-amber-500 text-black border-amber-400 shadow-md'
-                    : 'bg-black/80 hover:bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white'
-                }`}
-                title={showQueueOverlay ? 'Hide Queue Overlay (Q)' : 'Show Queue Overlay (Q)'}
-              >
-                <ListVideo className="w-4 h-4 text-amber-400" />
-                <span>Queue{queueIds.length > 0 ? ` (${queueIds.length})` : ''}</span>
-              </button>
-            )}
-
-            <button
-              onClick={toggleFullscreen}
-              className="p-2 rounded-xl bg-black/80 hover:bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white transition cursor-pointer"
-              title="Toggle Fullscreen"
-            >
-              {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-            </button>
-          </div>
+          {displayTrack && (
+            <h1 className="text-base sm:text-lg font-medium text-white/95 truncate max-w-3xl drop-shadow">
+              {displayTrack.name}
+            </h1>
+          )}
         </div>
 
-        {/* Center Big Play Trigger (Standalone mode only) */}
-        {!isPlaying && displayTrack && !needsPermission && !embedded && (
+        {/* Center Large Play Trigger when paused */}
+        {!isPlaying && displayTrack && !needsPermission && (
           <div className="self-center pointer-events-auto">
             <button
               id="player-center-play-btn"
               onClick={() => syncChannel.post({ type: 'PLAY' })}
-              className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center shadow-2xl transition transform hover:scale-105 active:scale-95 cursor-pointer"
+              className="w-20 h-20 rounded-full bg-white/95 hover:bg-white text-black flex items-center justify-center shadow-2xl transition transform hover:scale-105 active:scale-95 cursor-pointer"
               title="Play"
+              aria-label="Play"
             >
-              <Play className="w-7 h-7 ml-0.5" fill="currentColor" />
+              <Play className="w-9 h-9 ml-1" fill="currentColor" />
             </button>
           </div>
         )}
 
-        {/* Bottom Scrubber Overlay (Standalone mode only; preview window is controlled from the Controller) */}
-        {displayTrack && !embedded && (
+        {/* Bottom Gradient: Full-width Scrubber on top + Large Borderless Controls below */}
+        {displayTrack && (
           <div
             onMouseEnter={() => {
               isHoveringControlsRef.current = true;
@@ -3176,71 +3097,199 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
               isHoveringControlsRef.current = false;
               resetHudTimeout();
             }}
-            className={`bg-black/85 backdrop-blur-md border border-neutral-800 rounded-2xl shadow-2xl p-4 space-y-3 transition-opacity duration-200 ${
+            className={`bg-gradient-to-t from-black/90 via-black/60 to-transparent px-5 sm:px-7 pt-14 pb-5 space-y-3 transition-opacity duration-150 ${
               showHud || !isPlaying ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <div className="min-w-0 pr-3">
-                <h4 className="text-xs font-bold text-white truncate max-w-[220px]">{displayTrack.name}</h4>
-              </div>
+            {/* Full-width Scrubber */}
+            <input
+              id="player-scrubber-slider"
+              type="range"
+              min="0"
+              max={duration > 0 ? duration : 100}
+              step="0.1"
+              value={isScrubbing ? scrubTime : currentTime}
+              onMouseDown={() => {
+                isScrubbingRef.current = true;
+                setIsScrubbing(true);
+                setScrubTime(currentTime);
+              }}
+              onTouchStart={() => {
+                isScrubbingRef.current = true;
+                setIsScrubbing(true);
+                setScrubTime(currentTime);
+              }}
+              onChange={(e) => {
+                const targetSec = parseFloat(e.target.value);
+                setScrubTime(targetSec);
+                if (!isScrubbingRef.current) {
+                  setCurrentTime(targetSec);
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = targetSec;
+                  }
+                  syncChannel.post({
+                    type: 'SEEK_TO',
+                    payload: { time: targetSec },
+                  });
+                }
+              }}
+              onMouseUp={() => {
+                isScrubbingRef.current = false;
+                setIsScrubbing(false);
+                setCurrentTime(scrubTime);
+                if (videoRef.current) {
+                  videoRef.current.currentTime = scrubTime;
+                }
+                syncChannel.post({
+                  type: 'SEEK_TO',
+                  payload: { time: scrubTime },
+                });
+                resetHudTimeout();
+              }}
+              onTouchEnd={() => {
+                isScrubbingRef.current = false;
+                setIsScrubbing(false);
+                setCurrentTime(scrubTime);
+                if (videoRef.current) {
+                  videoRef.current.currentTime = scrubTime;
+                }
+                syncChannel.post({
+                  type: 'SEEK_TO',
+                  payload: { time: scrubTime },
+                });
+                resetHudTimeout();
+              }}
+              onPointerUp={() => {
+                if (isScrubbingRef.current) {
+                  isScrubbingRef.current = false;
+                  setIsScrubbing(false);
+                  setCurrentTime(scrubTime);
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = scrubTime;
+                  }
+                  syncChannel.post({
+                    type: 'SEEK_TO',
+                    payload: { time: scrubTime },
+                  });
+                  resetHudTimeout();
+                }
+              }}
+              className="w-full h-1.5 hover:h-2 accent-white bg-white/25 rounded-full cursor-pointer transition-all"
+            />
 
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                {/* Previous Track Button */}
+            {/* Single Clean Row of Large Controls */}
+            <div className="flex items-center justify-between gap-3">
+              {/* Left: Transport + Volume + Time */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5">
+                <button
+                  id="player-play-pause-btn"
+                  onClick={() => syncChannel.post({ type: isPlaying ? 'PAUSE' : 'PLAY' })}
+                  className="p-2.5 rounded-full text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                >
+                  {isPlaying ? <Pause className="w-7 h-7 fill-current" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
+                </button>
+
                 <button
                   id="player-prev-track-btn"
                   onClick={handlePlayPrev}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
-                  title="Previous Video (P)"
+                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title="Previous (P)"
+                  aria-label="Previous"
                 >
-                  <SkipBack className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                  <SkipBack className="w-6 h-6 fill-current" />
                 </button>
 
-                {/* Rewind 1m Button */}
                 <button
                   id="player-rewind-1m-btn"
                   onClick={() => handleSkip(-60)}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
+                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
                   title="Back 1 Minute"
+                  aria-label="Back 1 Minute"
                 >
-                  <Rewind className="w-4 h-4 fill-current" />
+                  <Rewind className="w-6 h-6 fill-current" />
                 </button>
 
-                {/* Play/Pause Button */}
-                <button
-                  id="player-play-pause-btn"
-                  onClick={() => {
-                    syncChannel.post({ type: isPlaying ? 'PAUSE' : 'PLAY' });
-                  }}
-                  className="p-1.5 sm:p-2 rounded-xl bg-white text-black hover:bg-neutral-200 transition cursor-pointer active:scale-95 shadow-md"
-                  title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-                >
-                  {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" fill="currentColor" />}
-                </button>
-
-                {/* Fast Forward 1m Button */}
                 <button
                   id="player-forward-1m-btn"
                   onClick={() => handleSkip(60)}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
+                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
                   title="Forward 1 Minute"
+                  aria-label="Forward 1 Minute"
                 >
-                  <FastForward className="w-4 h-4 fill-current" />
+                  <FastForward className="w-6 h-6 fill-current" />
                 </button>
 
-                {/* Next Track Button */}
                 <button
                   id="player-next-track-btn"
                   onClick={handlePlayNext}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
-                  title="Next Video (N)"
+                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title="Next (N)"
+                  aria-label="Next"
                 >
-                  <SkipForward className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                  <SkipForward className="w-6 h-6 fill-current" />
                 </button>
+
+                {/* Volume */}
+                <div className="hidden sm:flex items-center gap-2 ml-1">
+                  <button
+                    onClick={() => {
+                      if (videoRef.current) {
+                        videoRef.current.muted = !isMuted;
+                        setIsMuted(!isMuted);
+                        setVolumeState(volume, !isMuted);
+                        syncChannel.post({
+                          type: 'SET_VOLUME',
+                          payload: { volume, muted: !isMuted },
+                        });
+                      }
+                    }}
+                    className="p-2 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer"
+                    title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
+                    aria-label={isMuted ? 'Unmute' : 'Mute'}
+                  >
+                    {isMuted || volume === 0 ? (
+                      <VolumeX className="w-6 h-6 text-rose-400" />
+                    ) : (
+                      <Volume2 className="w-6 h-6" />
+                    )}
+                  </button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={isMuted ? 0 : volume}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setVolume(val);
+                      setIsMuted(false);
+                      if (videoRef.current) {
+                        videoRef.current.volume = val;
+                        videoRef.current.muted = false;
+                      }
+                      setVolumeState(val, false);
+                      syncChannel.post({
+                        type: 'SET_VOLUME',
+                        payload: { volume: val, muted: false },
+                      });
+                    }}
+                    className="w-20 h-1.5 accent-white bg-white/25 rounded-full cursor-pointer"
+                    aria-label="Volume"
+                  />
+                </div>
+
+                {/* Time */}
+                <span className="text-sm font-medium tabular-nums text-white/90 ml-2 select-none">
+                  {formatTime(isScrubbing ? scrubTime : currentTime)}
+                  <span className="text-white/45 mx-1">/</span>
+                  <span className="text-white/70">{formatTime(duration)}</span>
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                {/* Loop Button */}
+              {/* Right: Loop, Cast, Fit, PiP, Queue, Fullscreen (each once, large icons) */}
+              <div className="flex items-center gap-1 sm:gap-2">
                 <button
                   onClick={() => {
                     const nextLoop = !isLooping;
@@ -3251,182 +3300,95 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                       payload: { loop: nextLoop },
                     });
                   }}
-                  className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                  className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
                     isLooping
-                      ? 'bg-white text-black border-transparent'
-                      : 'border-neutral-800 text-neutral-400 hover:text-white'
+                      ? 'text-amber-400 bg-white/10'
+                      : 'text-white/80 hover:text-white hover:bg-white/15'
                   }`}
-                  title={isLooping ? 'Disable Loop' : 'Enable Loop'}
+                  title={isLooping ? 'Loop On' : 'Loop Off'}
+                  aria-label="Toggle Loop"
                 >
-                  <Repeat className="w-3.5 h-3.5" />
+                  <Repeat className="w-6 h-6" />
                 </button>
 
-                {/* Picture-in-Picture Button */}
+                <button
+                  id="player-cast-mode-btn"
+                  onClick={toggleCastMode}
+                  className={`relative p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                    castMode
+                      ? 'text-emerald-400 hover:bg-white/15'
+                      : 'text-white/60 hover:text-white hover:bg-white/15'
+                  }`}
+                  title={
+                    castMode
+                      ? `Cast Mode On${wakeLockActive ? ' (Screen Wake Lock active)' : ''}`
+                      : 'Cast Mode Off'
+                  }
+                  aria-label="Toggle Cast Mode"
+                >
+                  <Cast className="w-6 h-6" />
+                  {castMode && wakeLockActive && (
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+
+                <button
+                  id="player-fit-mode-btn"
+                  onClick={cycleFitMode}
+                  className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                    fitMode !== 'contain'
+                      ? 'text-amber-400 bg-white/10'
+                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                  }`}
+                  title={`Fit: ${fitMode}`}
+                  aria-label="Cycle video fit"
+                >
+                  <Expand className="w-6 h-6" />
+                </button>
+
                 {pipSupported && (
                   <button
-                    id="player-bottom-pip-btn"
+                    id="player-pip-btn"
                     onClick={togglePiP}
-                    className={`p-1.5 rounded-lg border transition cursor-pointer flex items-center gap-1 ${
+                    className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
                       isPiP
-                        ? 'bg-amber-500 text-black border-amber-400 shadow-sm'
-                        : 'border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700 bg-neutral-900/80'
+                        ? 'text-amber-400 bg-white/10'
+                        : 'text-white/80 hover:text-white hover:bg-white/15'
                     }`}
-                    title={isPiP ? 'Exit Picture-in-Picture (I)' : 'Picture-in-Picture (I)'}
+                    title={isPiP ? 'Exit PiP (I)' : 'Picture-in-Picture (I)'}
+                    aria-label="Picture-in-Picture"
                   >
-                    <PictureInPicture2 className="w-3.5 h-3.5" />
-                    <span className="text-[11px] font-medium hidden md:inline">PiP</span>
+                    <PictureInPicture2 className="w-6 h-6" />
                   </button>
                 )}
 
-                {/* Bottom Queue Toggle Button */}
-                {!embedded && (
-                  <button
-                    id="player-bottom-queue-btn"
-                    onClick={() => setShowQueueOverlay((prev) => !prev)}
-                    className={`p-1.5 rounded-lg border transition cursor-pointer flex items-center gap-1 ${
-                      showQueueOverlay
-                        ? 'bg-amber-500 text-black border-amber-400 shadow-sm'
-                        : 'border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700 bg-neutral-900/80'
-                    }`}
-                    title={showQueueOverlay ? 'Hide Queue Overlay (Q)' : 'Show Queue Overlay (Q)'}
-                  >
-                    <ListVideo className="w-3.5 h-3.5" />
-                    <span className="text-[11px] font-medium hidden md:inline">
-                      Queue{queueIds.length > 0 ? ` (${queueIds.length})` : ''}
+                <button
+                  id="player-queue-btn"
+                  onClick={() => setShowQueueOverlay((prev) => !prev)}
+                  className={`relative p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                    showQueueOverlay
+                      ? 'text-amber-400 bg-white/10'
+                      : 'text-white/80 hover:text-white hover:bg-white/15'
+                  }`}
+                  title="Queue (Q)"
+                  aria-label="Queue"
+                >
+                  <ListVideo className="w-6 h-6" />
+                  {queueIds.length > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-black text-[11px] font-bold flex items-center justify-center tabular-nums">
+                      {queueIds.length}
                     </span>
-                  </button>
-                )}
+                  )}
+                </button>
 
-                {/* Volume slider (Full view only) */}
-                {!embedded && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        if (videoRef.current) {
-                          videoRef.current.muted = !isMuted;
-                          setIsMuted(!isMuted);
-                          setVolumeState(volume, !isMuted);
-                          syncChannel.post({
-                            type: 'SET_VOLUME',
-                            payload: { volume, muted: !isMuted },
-                          });
-                        }
-                      }}
-                      className="text-neutral-400 hover:text-white"
-                      title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
-                    >
-                      {isMuted || volume === 0 ? (
-                        <VolumeX className="w-4 h-4 text-rose-400" />
-                      ) : (
-                        <Volume2 className="w-4 h-4" />
-                      )}
-                    </button>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={isMuted ? 0 : volume}
-                      onChange={(e) => {
-                        const val = parseFloat(e.target.value);
-                        setVolume(val);
-                        setIsMuted(false);
-                        if (videoRef.current) {
-                          videoRef.current.volume = val;
-                          videoRef.current.muted = false;
-                        }
-                        setVolumeState(val, false);
-                        syncChannel.post({
-                          type: 'SET_VOLUME',
-                          payload: { volume: val, muted: false },
-                        });
-                      }}
-                      className="w-16 h-1 accent-white bg-neutral-800 rounded-lg cursor-pointer"
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Scrubber */}
-            <div className="space-y-1">
-              <input
-                id="player-scrubber-slider"
-                type="range"
-                min="0"
-                max={duration > 0 ? duration : 100}
-                step="0.1"
-                value={isScrubbing ? scrubTime : currentTime}
-                onMouseDown={() => {
-                  isScrubbingRef.current = true;
-                  setIsScrubbing(true);
-                  setScrubTime(currentTime);
-                }}
-                onTouchStart={() => {
-                  isScrubbingRef.current = true;
-                  setIsScrubbing(true);
-                  setScrubTime(currentTime);
-                }}
-                onChange={(e) => {
-                  const targetSec = parseFloat(e.target.value);
-                  setScrubTime(targetSec);
-                  if (!isScrubbingRef.current) {
-                    setCurrentTime(targetSec);
-                    if (videoRef.current) {
-                      videoRef.current.currentTime = targetSec;
-                    }
-                    syncChannel.post({
-                      type: 'SEEK_TO',
-                      payload: { time: targetSec },
-                    });
-                  }
-                }}
-                onMouseUp={() => {
-                  isScrubbingRef.current = false;
-                  setIsScrubbing(false);
-                  setCurrentTime(scrubTime);
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = scrubTime;
-                  }
-                  syncChannel.post({
-                    type: 'SEEK_TO',
-                    payload: { time: scrubTime },
-                  });
-                  resetHudTimeout();
-                }}
-                onTouchEnd={() => {
-                  isScrubbingRef.current = false;
-                  setIsScrubbing(false);
-                  setCurrentTime(scrubTime);
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = scrubTime;
-                  }
-                  syncChannel.post({
-                    type: 'SEEK_TO',
-                    payload: { time: scrubTime },
-                  });
-                  resetHudTimeout();
-                }}
-                onPointerUp={() => {
-                  if (isScrubbingRef.current) {
-                    isScrubbingRef.current = false;
-                    setIsScrubbing(false);
-                    setCurrentTime(scrubTime);
-                    if (videoRef.current) {
-                      videoRef.current.currentTime = scrubTime;
-                    }
-                    syncChannel.post({
-                      type: 'SEEK_TO',
-                      payload: { time: scrubTime },
-                    });
-                    resetHudTimeout();
-                  }
-                }}
-                className="w-full h-1 accent-white bg-neutral-800 rounded-lg cursor-pointer"
-              />
-              <div className="flex justify-between text-xs font-sans font-medium tabular-nums text-neutral-400">
-                <span>{formatTime(isScrubbing ? scrubTime : currentTime)}</span>
-                <span>{formatTime(duration)}</span>
+                <button
+                  onClick={toggleFullscreen}
+                  className="p-2.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
+                  aria-label="Fullscreen"
+                >
+                  {isFullscreen ? <Minimize className="w-6 h-6" /> : <Maximize className="w-6 h-6" />}
+                </button>
               </div>
             </div>
           </div>
@@ -3434,84 +3396,66 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       </div>
       )}
 
-      {/* Playback Queue Overlay (in new tab / standalone player mode) */}
+      {/* Clean Queue Drawer (matches main page flat single-line list) */}
       {!embedded && showQueueOverlay && (
         <div
           id="player-queue-overlay-backdrop"
           onClick={() => setShowQueueOverlay(false)}
-          className="absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
+          className="absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex justify-end"
         >
           <div
             id="player-queue-overlay-panel"
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:w-96 md:w-[420px] max-w-full h-full bg-neutral-950/95 backdrop-blur-2xl border-l border-neutral-800 shadow-2xl flex flex-col pointer-events-auto text-neutral-100 animate-in slide-in-from-right duration-250"
+            className="w-full sm:w-96 md:w-[420px] max-w-full h-full bg-black/95 backdrop-blur-2xl border-l border-neutral-800 shadow-2xl flex flex-col pointer-events-auto text-neutral-100"
           >
-            {/* Overlay Header */}
-            <div className="p-4 border-b border-neutral-800/80 flex items-center justify-between bg-neutral-900/40">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                  <ListVideo className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
-                    <span>Playback Queue</span>
-                    <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
-                      {queueIds.length}
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-neutral-400 truncate mt-0.5">
-                    {queueIds.length === 1 ? '1 video queued' : `${queueIds.length} videos queued`}
-                  </p>
-                </div>
+            {/* Slim Drawer Header */}
+            <div className="px-5 py-4 border-b border-neutral-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-semibold text-white">Queue</h3>
+                <span className="text-sm tabular-nums text-neutral-500">{queueIds.length}</span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = !autoPlayNext;
+                    setAutoPlayNext(val);
+                    setAutoPlaySetting(val);
+                    syncChannel.post({ type: 'AUTOPLAY_CHANGE', payload: { autoPlay: val } });
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition cursor-pointer ${
+                    autoPlayNext ? 'text-white' : 'text-neutral-500 hover:text-neutral-300'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${autoPlayNext ? 'bg-amber-500' : 'bg-neutral-600'}`} />
+                  <span>Autoplay</span>
+                </button>
                 {queueIds.length > 0 && (
                   <button
                     onClick={handleClearEntireQueue}
-                    className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                    title="Clear entire queue"
+                    className="p-2 rounded-lg text-neutral-400 hover:text-rose-400 transition cursor-pointer"
+                    title="Clear queue"
+                    aria-label="Clear queue"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 )}
                 <button
                   onClick={() => setShowQueueOverlay(false)}
-                  className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition cursor-pointer"
-                  title="Close Queue (Esc)"
+                  className="p-2 rounded-lg text-neutral-400 hover:text-white transition cursor-pointer"
+                  title="Close (Esc)"
+                  aria-label="Close"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* Auto-play Next Sub-bar */}
-            <div className="px-4 py-2 border-b border-neutral-800/60 bg-neutral-900/30 flex items-center justify-between">
-              <span className="text-[11px] text-neutral-400">Play next video in queue automatically</span>
-              <label className="flex items-center gap-1.5 text-xs text-neutral-300 hover:text-white cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoPlayNext}
-                  onChange={(e) => {
-                    const val = e.target.checked;
-                    setAutoPlayNext(val);
-                    setAutoPlaySetting(val);
-                    syncChannel.post({ type: 'AUTOPLAY_CHANGE', payload: { autoPlay: val } });
-                  }}
-                  className="w-3.5 h-3.5 rounded text-amber-500 focus:ring-amber-400 cursor-pointer"
-                />
-                <span className="font-medium text-[11px]">Auto-play next</span>
-              </label>
-            </div>
-
-            {/* Queue Item List */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            {/* Single-line Flat Queue List */}
+            <div className="flex-1 overflow-y-auto px-4 py-2 divide-y divide-neutral-900">
               {queueFiles.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-neutral-500">
-                  <ListVideo className="w-12 h-12 mb-3 stroke-[1.2] text-neutral-600" />
-                  <p className="text-sm font-semibold text-neutral-300">Your queue is empty</p>
-                  <p className="text-xs text-neutral-500 mt-1 max-w-[240px]">
-                    Add videos to your queue from the library or playlists tab in the controller window.
-                  </p>
+                <div className="h-full flex items-center justify-center text-sm text-neutral-500">
+                  Queue is empty
                 </div>
               ) : (
                 queueFiles.map((file, idx) => {
@@ -3519,73 +3463,56 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                   return (
                     <div
                       key={`${file.id}-${idx}`}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border transition ${
-                        isPlayingThis
-                          ? 'bg-amber-500/10 border-amber-500/40 text-white shadow-xs'
-                          : 'bg-neutral-900/60 border-neutral-800/80 hover:bg-neutral-800/70 text-neutral-200'
+                      className={`group flex items-center justify-between gap-2.5 py-3 px-2 -mx-2 rounded-lg transition ${
+                        isPlayingThis ? 'bg-neutral-900' : 'hover:bg-neutral-900/60'
                       }`}
                     >
-                      {/* Play Button & Info */}
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <button
                           onClick={() => handlePlayQueueTrack(file.id)}
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition cursor-pointer ${
+                          className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
                             isPlayingThis
-                              ? 'bg-amber-500 text-black shadow'
-                              : 'bg-neutral-800 hover:bg-neutral-700 text-neutral-300'
+                              ? 'bg-amber-500 text-black'
+                              : 'text-neutral-400 hover:text-white'
                           }`}
-                          title="Play this track"
+                          title="Play"
                         >
-                          <Play className="w-3 h-3 fill-current ml-0.5" />
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
                         </button>
-
-                        <div className="min-w-0 flex-1">
-                          <p
-                            onClick={() => handlePlayQueueTrack(file.id)}
-                            className="text-xs font-semibold truncate cursor-pointer hover:underline"
-                            title={file.name}
-                          >
-                            {file.name}
-                          </p>
-                          <div className="flex items-center gap-2 text-[11px] font-sans font-medium tabular-nums text-neutral-400 mt-0.5">
-                            {file.duration && file.duration > 0 ? (
-                              <>
-                                <span className="font-semibold text-neutral-300">
-                                  {formatTime(file.duration)}
-                                </span>
-                                <span>•</span>
-                              </>
-                            ) : null}
-                            <span>{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
-                            {isPlayingThis && (
-                              <span className="text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.2 rounded border border-amber-500/30 ml-1">
-                                Now Playing
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                        <p
+                          onClick={() => handlePlayQueueTrack(file.id)}
+                          className={`text-sm truncate cursor-pointer ${
+                            isPlayingThis ? 'font-semibold text-amber-400' : 'font-medium text-neutral-100'
+                          }`}
+                          title={file.name}
+                        >
+                          {file.name}
+                        </p>
                       </div>
 
-                      {/* Actions */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        {/* Move to Top */}
-                        <button
-                          disabled={idx === 0}
-                          onClick={() => handleMoveQueueToTop(idx)}
-                          className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 disabled:opacity-20 disabled:pointer-events-none transition cursor-pointer"
-                          title="Move to Top of Queue"
-                        >
-                          <ChevronsUp className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Remove */}
-                        <button
-                          onClick={() => handleRemoveQueueItem(idx)}
-                          className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                          title="Remove from Queue"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {file.duration && file.duration > 0 ? (
+                          <span className="text-sm tabular-nums text-neutral-500 min-w-[3rem] text-right">
+                            {formatTime(file.duration)}
+                          </span>
+                        ) : null}
+                        <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
+                          <button
+                            disabled={idx === 0}
+                            onClick={() => handleMoveQueueToTop(idx)}
+                            className="p-1.5 rounded-md text-neutral-400 hover:text-white disabled:opacity-20 cursor-pointer"
+                            title="Move to top"
+                          >
+                            <ChevronsUp className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleRemoveQueueItem(idx)}
+                            className="p-1.5 rounded-md text-neutral-400 hover:text-rose-400 cursor-pointer"
+                            title="Remove"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
