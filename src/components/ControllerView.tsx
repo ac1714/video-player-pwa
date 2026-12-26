@@ -157,6 +157,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [queueSearchQuery, setQueueSearchQuery] = useState<string>('');
 
   // Active Playlist & Active Track
   const [activePlaylistId, setActivePlaylistIdState] = useState<string | null>(null);
@@ -2454,7 +2455,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               >
                 <span>{label}</span>
                 {count > 0 && (
-                  <span className="text-[11px] font-medium tabular-nums text-neutral-400 dark:text-neutral-500">
+                  <span className="text-sm font-normal tabular-nums text-neutral-400 dark:text-neutral-500">
                     {count}
                   </span>
                 )}
@@ -2803,7 +2804,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   const isEditingThis = inlineEditingFileId === file.id;
                   const isPendingDisk = pendingDiskRenames.some((p) => p.fileId === file.id);
                   const { ext } = splitFileName(file.name);
-                  const isMenuOpen = openFileMenuId === file.id;
+                  const plays = file.playCount || 0;
 
                   return (
                     <div
@@ -2814,92 +2815,88 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                           : 'hover:bg-neutral-200/40 dark:hover:bg-neutral-900/50'
                       }`}
                     >
-                      {/* Left: Play & single-line inline-editable title */}
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <button
-                          onClick={() => handleAddToQueue(file.id, true)}
-                          className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
-                            isThisActive
-                              ? 'bg-amber-500 text-black'
-                              : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
-                          }`}
-                          title="Play"
-                        >
-                          <Play className="w-4 h-4 fill-current ml-0.5" />
-                        </button>
-
-                        <div className="min-w-0 flex-1">
-                          {isEditingThis ? (
-                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="text"
-                                value={inlineEditName}
-                                onChange={(e) => setInlineEditName(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    commitInlineRename(file);
-                                  } else if (e.key === 'Escape') {
-                                    e.preventDefault();
-                                    cancelInlineRename();
-                                  }
-                                }}
-                                onBlur={() => commitInlineRename(file)}
-                                disabled={inlineSaving}
-                                autoFocus
-                                className="flex-1 min-w-0 px-2.5 py-1 text-sm font-medium rounded-md bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none"
-                                aria-label="Rename video"
-                              />
-                              {ext && <span className="text-xs font-mono text-neutral-400 shrink-0">{ext}</span>}
-                              <button
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={() => commitInlineRename(file)}
-                                disabled={inlineSaving}
-                                className="p-1 text-emerald-500 hover:text-emerald-400 cursor-pointer"
-                                title="Save"
-                              >
-                                <Check className="w-4 h-4" />
-                              </button>
-                              <button
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={cancelInlineRename}
-                                className="p-1 text-neutral-400 hover:text-neutral-200 cursor-pointer"
-                                title="Cancel"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                onClick={() => startInlineRename(file)}
-                                className={`text-sm truncate cursor-text rounded px-1 -mx-1 hover:bg-neutral-200/70 dark:hover:bg-neutral-800/80 transition ${
-                                  isThisActive ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-medium text-neutral-900 dark:text-neutral-100'
-                                }`}
-                                title="Click to rename"
-                              >
-                                {file.name}
-                              </span>
-                              {inQueue && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="In Queue" />
-                              )}
-                              {isPendingDisk && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" title="Pending disk rename" />
-                              )}
-                            </div>
-                          )}
-                        </div>
+                      {/* Left: Single-line inline-editable title (no leading icon) */}
+                      <div className="min-w-0 flex-1">
+                        {isEditingThis ? (
+                          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="text"
+                              value={inlineEditName}
+                              onChange={(e) => setInlineEditName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  commitInlineRename(file);
+                                } else if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  cancelInlineRename();
+                                }
+                              }}
+                              onBlur={() => commitInlineRename(file)}
+                              disabled={inlineSaving}
+                              autoFocus
+                              className="flex-1 min-w-0 px-2.5 py-1 text-sm font-medium rounded-md bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none"
+                              aria-label="Rename video"
+                            />
+                            {ext && <span className="text-xs font-mono text-neutral-400 shrink-0">{ext}</span>}
+                            <button
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => commitInlineRename(file)}
+                              disabled={inlineSaving}
+                              className="p-1 text-emerald-500 hover:text-emerald-400 cursor-pointer"
+                              title="Save"
+                            >
+                              <Check className="w-4 h-4" />
+                            </button>
+                            <button
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={cancelInlineRename}
+                              className="p-1 text-neutral-400 hover:text-neutral-200 cursor-pointer"
+                              title="Cancel"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              onClick={() => startInlineRename(file)}
+                              className={`text-sm truncate cursor-text rounded px-1 -mx-1 hover:bg-neutral-200/70 dark:hover:bg-neutral-800/80 transition ${
+                                isThisActive ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-medium text-neutral-900 dark:text-neutral-100'
+                              }`}
+                              title="Click to rename"
+                            >
+                              {file.name}
+                            </span>
+                            {inQueue && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="In Queue" />
+                            )}
+                            {isPendingDisk && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" title="Pending disk rename" />
+                            )}
+                          </div>
+                        )}
                       </div>
 
-                      {/* Right: Readable duration + minimal hover actions */}
-                      <div className="flex items-center gap-2 shrink-0">
+                      {/* Right: Play count, duration, + Queue, + Playlist, Play */}
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span
+                          id={`play-count-badge-${file.id}`}
+                          className={`hidden sm:inline text-sm tabular-nums ${
+                            plays > 0 ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-400/60 dark:text-neutral-600'
+                          }`}
+                          title={`${plays} ${plays === 1 ? 'play' : 'plays'}`}
+                        >
+                          {plays} {plays === 1 ? 'play' : 'plays'}
+                        </span>
+
                         {file.duration && file.duration > 0 ? (
                           <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 min-w-[3.25rem] text-right">
                             {formatTime(file.duration)}
                           </span>
                         ) : null}
 
-                        <div className="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1">
                           <button
                             onClick={() => handleAddToQueue(file.id, false, false)}
                             className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
@@ -2916,65 +2913,18 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                             <FolderHeart className="w-4 h-4" />
                           </button>
 
-                          <div className="relative" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              onClick={() => setOpenFileMenuId(isMenuOpen ? null : file.id)}
-                              className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                              title="More"
-                              aria-label="More actions"
-                            >
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
-
-                            {isMenuOpen && (
-                              <div className="absolute right-0 top-9 z-40 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 text-sm">
-                                <button
-                                  onClick={() => {
-                                    handleAddToQueue(file.id, false, true);
-                                    setOpenFileMenuId(null);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
-                                >
-                                  <SkipForward className="w-4 h-4 text-neutral-400" />
-                                  <span>Play Next</span>
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setOpenFileMenuId(null);
-                                    const isActiveNow = file.id === (activeTrackIdRef.current || activeTrackId);
-                                    const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-                                    const targetTime = isActiveNow
-                                      ? ((videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0) ? videoEl.currentTime : (currentTimeRef.current || currentTime || 0))
-                                      : 0;
-                                    if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(file.id, targetTime);
-                                    else handleOpenPopoutWindow(file.id);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
-                                >
-                                  <ExternalLink className="w-4 h-4 text-neutral-400" />
-                                  <span>Open Player Window</span>
-                                </button>
-                                <button
-                                  onClick={() => startInlineRename(file)}
-                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
-                                >
-                                  <Edit2 className="w-4 h-4 text-neutral-400" />
-                                  <span>Rename</span>
-                                </button>
-                                <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-                                <button
-                                  onClick={() => {
-                                    setOpenFileMenuId(null);
-                                    handleDeleteMediaFile(file.id, file.name);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-left cursor-pointer"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                  <span>Remove</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          <button
+                            onClick={() => handleAddToQueue(file.id, true)}
+                            className={`w-8 h-8 rounded-md flex items-center justify-center transition cursor-pointer ${
+                              isThisActive
+                                ? 'bg-amber-500 text-black'
+                                : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
+                            }`}
+                            title="Play"
+                            aria-label="Play"
+                          >
+                            <Play className="w-4 h-4 fill-current ml-0.5" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -3297,21 +3247,39 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
             )}
 
             {queueFiles.length > 0 && (
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                  <input
+                    type="text"
+                    value={queueSearchQuery}
+                    onChange={(e) => setQueueSearchQuery(e.target.value)}
+                    placeholder="Search queue…"
+                    className="w-full pl-9 pr-8 py-2 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-700"
+                  />
+                  {queueSearchQuery && (
+                    <button
+                      onClick={() => setQueueSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
                 <button
                   onClick={handleShuffleQueue}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer shrink-0"
                 >
                   <Shuffle className="w-4 h-4" />
-                  <span>Shuffle</span>
+                  <span className="hidden sm:inline">Shuffle</span>
                 </button>
                 <button
                   id="queue-clear-btn"
                   onClick={handleClearQueue}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm font-medium text-neutral-500 hover:text-rose-500 hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-medium text-neutral-500 hover:text-rose-500 hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Clear</span>
+                  <span className="hidden sm:inline">Clear</span>
                 </button>
               </div>
             )}
@@ -3328,7 +3296,17 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               </div>
             ) : (
               <div className="divide-y divide-neutral-200/70 dark:divide-neutral-900">
-                {queueFiles.map((file, idx) => {
+                {queueFiles
+                  .map((file, idx) => ({ file, idx }))
+                  .filter(({ file }) => {
+                    const q = queueSearchQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      file.name.toLowerCase().includes(q) ||
+                      (file.relativePath && file.relativePath.toLowerCase().includes(q))
+                    );
+                  })
+                  .map(({ file, idx }) => {
                   const isPlayingThis = activeTrackId === file.id;
                   const isDragging = draggedQueueIndex === idx;
                   const isEditingThis = inlineEditingFileId === file.id;
