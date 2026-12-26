@@ -3262,21 +3262,55 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
         {/* TAB 3: QUEUE VIEW */}
         {activeTab === 'queue' && (
           <section id="playback-queue-section" className="space-y-3">
+            {pendingDiskRenames.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-sm">
+                <span className="text-amber-700 dark:text-amber-300 font-medium">
+                  {pendingDiskRenames.length} rename{pendingDiskRenames.length === 1 ? '' : 's'} not yet saved to disk
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => handleCommitPendingDiskRenames(false)}
+                    disabled={committingDiskRenames}
+                    className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition cursor-pointer disabled:opacity-50"
+                  >
+                    {committingDiskRenames ? 'Saving…' : 'Save to Disk'}
+                  </button>
+                  <button
+                    onClick={() => handleCommitPendingDiskRenames(true)}
+                    disabled={committingDiskRenames}
+                    className="px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 font-medium text-xs cursor-pointer"
+                  >
+                    Pick Folder…
+                  </button>
+                  <button
+                    onClick={() => {
+                      clearPendingDiskRenames();
+                      setPendingDiskRenames([]);
+                    }}
+                    className="p-1 text-amber-600/60 hover:text-amber-400 cursor-pointer"
+                    title="Dismiss"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {queueFiles.length > 0 && (
               <div className="flex items-center justify-end gap-2">
                 <button
                   onClick={handleShuffleQueue}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
                 >
-                  <Shuffle className="w-3.5 h-3.5" />
+                  <Shuffle className="w-4 h-4" />
                   <span>Shuffle</span>
                 </button>
                 <button
                   id="queue-clear-btn"
                   onClick={handleClearQueue}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-neutral-500 hover:text-rose-500 hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm font-medium text-neutral-500 hover:text-rose-500 hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
                   <span>Clear</span>
                 </button>
               </div>
@@ -3287,7 +3321,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 <p className="text-sm text-neutral-500">Queue is empty</p>
                 <button
                   onClick={() => setActiveTab('catalog')}
-                  className="px-3.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-sm font-semibold hover:opacity-90 transition cursor-pointer"
                 >
                   Browse Library
                 </button>
@@ -3297,12 +3331,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 {queueFiles.map((file, idx) => {
                   const isPlayingThis = activeTrackId === file.id;
                   const isDragging = draggedQueueIndex === idx;
+                  const isEditingThis = inlineEditingFileId === file.id;
+                  const isPendingDisk = pendingDiskRenames.some((p) => p.fileId === file.id);
+                  const { ext } = splitFileName(file.name);
 
                   return (
                     <div
                       key={`queue-item-${file.id}-${idx}`}
-                      draggable
+                      draggable={!isEditingThis}
                       onDragStart={(e) => {
+                        if (isEditingThis) return;
                         e.dataTransfer.setData('text/plain', String(idx));
                         setDraggedQueueIndex(idx);
                       }}
@@ -3316,7 +3354,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                         setDraggedQueueIndex(null);
                       }}
                       onDragEnd={() => setDraggedQueueIndex(null)}
-                      className={`group flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg transition ${
+                      className={`group flex items-center justify-between py-2.5 px-2.5 -mx-2.5 rounded-lg transition ${
                         isDragging
                           ? 'opacity-40'
                           : isPlayingThis
@@ -3326,7 +3364,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
                         <span className="text-neutral-400 cursor-grab active:cursor-grabbing shrink-0">
-                          <GripVertical className="w-3.5 h-3.5" />
+                          <GripVertical className="w-4 h-4" />
                         </span>
                         <button
                           onClick={() => {
@@ -3334,29 +3372,72 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                             setActivePlaylistId(null);
                             dispatchLoadTrack(file.id, true);
                           }}
-                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
+                          className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
                             isPlayingThis
                               ? 'bg-amber-500 text-black'
                               : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
                           }`}
                           title="Play"
                         >
-                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
                         </button>
                         <div className="min-w-0 flex-1">
-                          <p
-                            onClick={() => {
-                              setActivePlaylistIdState(null);
-                              setActivePlaylistId(null);
-                              dispatchLoadTrack(file.id, true);
-                            }}
-                            className={`text-sm truncate cursor-pointer ${
-                              isPlayingThis ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-medium text-neutral-900 dark:text-neutral-100'
-                            }`}
-                            title={file.name}
-                          >
-                            {file.name}
-                          </p>
+                          {isEditingThis ? (
+                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="text"
+                                value={inlineEditName}
+                                onChange={(e) => setInlineEditName(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    commitInlineRename(file);
+                                  } else if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    cancelInlineRename();
+                                  }
+                                }}
+                                onBlur={() => commitInlineRename(file)}
+                                disabled={inlineSaving}
+                                autoFocus
+                                className="flex-1 min-w-0 px-2.5 py-1 text-sm font-medium rounded-md bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none"
+                                aria-label="Rename video"
+                              />
+                              {ext && <span className="text-xs font-mono text-neutral-400 shrink-0">{ext}</span>}
+                              <button
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => commitInlineRename(file)}
+                                disabled={inlineSaving}
+                                className="p-1 text-emerald-500 hover:text-emerald-400 cursor-pointer"
+                                title="Save"
+                              >
+                                <Check className="w-4 h-4" />
+                              </button>
+                              <button
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={cancelInlineRename}
+                                className="p-1 text-neutral-400 hover:text-neutral-200 cursor-pointer"
+                                title="Cancel"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                onClick={() => startInlineRename(file)}
+                                className={`text-sm truncate cursor-text rounded px-1 -mx-1 hover:bg-neutral-200/70 dark:hover:bg-neutral-800/80 transition ${
+                                  isPlayingThis ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-medium text-neutral-900 dark:text-neutral-100'
+                                }`}
+                                title="Click to rename"
+                              >
+                                {file.name}
+                              </span>
+                              {isPendingDisk && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" title="Pending disk rename" />
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
