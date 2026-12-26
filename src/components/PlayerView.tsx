@@ -3058,17 +3058,129 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
             : 'opacity-0 invisible'
         }`}
       >
-        {/* Top Gradient: Clean video title only */}
+        {/* Top Gradient: Title on left, utility options on top right */}
         <div
-          className={`bg-gradient-to-b from-black/80 via-black/35 to-transparent px-6 pt-5 pb-12 transition-opacity duration-150 ${
+          onMouseEnter={() => {
+            isHoveringControlsRef.current = true;
+            if (hudTimeoutRef.current) window.clearTimeout(hudTimeoutRef.current);
+          }}
+          onMouseLeave={() => {
+            isHoveringControlsRef.current = false;
+            resetHudTimeout();
+          }}
+          className={`bg-gradient-to-b from-black/80 via-black/35 to-transparent px-6 pt-5 pb-12 flex items-center justify-between gap-4 transition-opacity duration-150 ${
             showHud || !isPlaying ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
-          {displayTrack && (
-            <h1 className="text-base sm:text-lg font-medium text-white/95 truncate max-w-3xl drop-shadow">
-              {displayTrack.name}
-            </h1>
-          )}
+          <div className="min-w-0 flex-1">
+            {displayTrack && (
+              <h1 className="text-base sm:text-lg font-medium text-white/95 truncate drop-shadow">
+                {displayTrack.name}
+              </h1>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              onClick={() => {
+                const nextLoop = !isLooping;
+                setIsLooping(nextLoop);
+                setLoopSetting(nextLoop);
+                syncChannel.post({
+                  type: 'SET_LOOP',
+                  payload: { loop: nextLoop },
+                });
+              }}
+              className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                isLooping
+                  ? 'text-amber-400 bg-white/15'
+                  : 'text-white/80 hover:text-white hover:bg-white/15'
+              }`}
+              title={isLooping ? 'Loop On' : 'Loop Off'}
+              aria-label="Toggle Loop"
+            >
+              <Repeat className="w-5 h-5" />
+            </button>
+
+            <button
+              id="player-cast-mode-btn"
+              onClick={toggleCastMode}
+              className={`relative p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                castMode
+                  ? 'text-emerald-400 hover:bg-white/15'
+                  : 'text-white/60 hover:text-white hover:bg-white/15'
+              }`}
+              title={
+                castMode
+                  ? `Cast Mode On${wakeLockActive ? ' (Screen Wake Lock active)' : ''}`
+                  : 'Cast Mode Off'
+              }
+              aria-label="Toggle Cast Mode"
+            >
+              <Cast className="w-5 h-5" />
+              {castMode && wakeLockActive && (
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400" />
+              )}
+            </button>
+
+            <button
+              id="player-fit-mode-btn"
+              onClick={cycleFitMode}
+              className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                fitMode !== 'contain'
+                  ? 'text-amber-400 bg-white/15'
+                  : 'text-white/80 hover:text-white hover:bg-white/15'
+              }`}
+              title={`Fit: ${fitMode}`}
+              aria-label="Cycle video fit"
+            >
+              <Expand className="w-5 h-5" />
+            </button>
+
+            {pipSupported && (
+              <button
+                id="player-pip-btn"
+                onClick={togglePiP}
+                className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                  isPiP
+                    ? 'text-amber-400 bg-white/15'
+                    : 'text-white/80 hover:text-white hover:bg-white/15'
+                }`}
+                title={isPiP ? 'Exit PiP (I)' : 'Picture-in-Picture (I)'}
+                aria-label="Picture-in-Picture"
+              >
+                <PictureInPicture2 className="w-5 h-5" />
+              </button>
+            )}
+
+            <button
+              id="player-queue-btn"
+              onClick={() => setShowQueueOverlay((prev) => !prev)}
+              className={`relative p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
+                showQueueOverlay
+                  ? 'text-amber-400 bg-white/15'
+                  : 'text-white/80 hover:text-white hover:bg-white/15'
+              }`}
+              title="Queue (Q)"
+              aria-label="Queue"
+            >
+              <ListVideo className="w-5 h-5" />
+              {queueIds.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-black text-[11px] font-bold flex items-center justify-center tabular-nums">
+                  {queueIds.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={toggleFullscreen}
+              className="p-2.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+              title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
+              aria-label="Fullscreen"
+            >
+              {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Center Large Play Trigger when paused */}
@@ -3077,16 +3189,16 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
             <button
               id="player-center-play-btn"
               onClick={() => syncChannel.post({ type: 'PLAY' })}
-              className="w-20 h-20 rounded-full bg-white/95 hover:bg-white text-black flex items-center justify-center shadow-2xl transition transform hover:scale-105 active:scale-95 cursor-pointer"
+              className="w-24 h-24 rounded-full bg-white/95 hover:bg-white text-black flex items-center justify-center shadow-2xl transition transform hover:scale-105 active:scale-95 cursor-pointer"
               title="Play"
               aria-label="Play"
             >
-              <Play className="w-9 h-9 ml-1" fill="currentColor" />
+              <Play className="w-11 h-11 ml-1.5" fill="currentColor" />
             </button>
           </div>
         )}
 
-        {/* Bottom Gradient: Full-width Scrubber on top + Large Borderless Controls below */}
+        {/* Bottom Gradient: Large centered transport controls + scrubber + volume */}
         {displayTrack && (
           <div
             onMouseEnter={() => {
@@ -3097,70 +3209,151 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
               isHoveringControlsRef.current = false;
               resetHudTimeout();
             }}
-            className={`bg-gradient-to-t from-black/90 via-black/60 to-transparent px-5 sm:px-7 pt-14 pb-5 space-y-3 transition-opacity duration-150 ${
+            className={`bg-gradient-to-t from-black/90 via-black/60 to-transparent px-6 sm:px-8 pt-14 pb-6 space-y-4 transition-opacity duration-150 ${
               showHud || !isPlaying ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
-            {/* Full-width Scrubber */}
-            <input
-              id="player-scrubber-slider"
-              type="range"
-              min="0"
-              max={duration > 0 ? duration : 100}
-              step="0.1"
-              value={isScrubbing ? scrubTime : currentTime}
-              onMouseDown={() => {
-                isScrubbingRef.current = true;
-                setIsScrubbing(true);
-                setScrubTime(currentTime);
-              }}
-              onTouchStart={() => {
-                isScrubbingRef.current = true;
-                setIsScrubbing(true);
-                setScrubTime(currentTime);
-              }}
-              onChange={(e) => {
-                const targetSec = parseFloat(e.target.value);
-                setScrubTime(targetSec);
-                if (!isScrubbingRef.current) {
-                  setCurrentTime(targetSec);
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = targetSec;
+            {/* Large Centered Transport Controls (Original Order: Prev, Rewind, Play/Pause, Forward, Next) */}
+            <div className="relative flex items-center justify-center">
+              <div className="flex items-center gap-3 sm:gap-5">
+                <button
+                  id="player-prev-track-btn"
+                  onClick={handlePlayPrev}
+                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title="Previous (P)"
+                  aria-label="Previous"
+                >
+                  <SkipBack className="w-8 h-8 fill-current" />
+                </button>
+
+                <button
+                  id="player-rewind-1m-btn"
+                  onClick={() => handleSkip(-60)}
+                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title="Back 1 Minute"
+                  aria-label="Back 1 Minute"
+                >
+                  <Rewind className="w-8 h-8 fill-current" />
+                </button>
+
+                <button
+                  id="player-play-pause-btn"
+                  onClick={() => syncChannel.post({ type: isPlaying ? 'PAUSE' : 'PLAY' })}
+                  className="w-16 h-16 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center shadow-xl transition cursor-pointer active:scale-90"
+                  title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                >
+                  {isPlaying ? <Pause className="w-9 h-9 fill-current" /> : <Play className="w-9 h-9 fill-current ml-1" />}
+                </button>
+
+                <button
+                  id="player-forward-1m-btn"
+                  onClick={() => handleSkip(60)}
+                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title="Forward 1 Minute"
+                  aria-label="Forward 1 Minute"
+                >
+                  <FastForward className="w-8 h-8 fill-current" />
+                </button>
+
+                <button
+                  id="player-next-track-btn"
+                  onClick={handlePlayNext}
+                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  title="Next (N)"
+                  aria-label="Next"
+                >
+                  <SkipForward className="w-8 h-8 fill-current" />
+                </button>
+              </div>
+
+              {/* Volume on the right */}
+              <div className="hidden md:flex items-center gap-2.5 absolute right-0">
+                <button
+                  onClick={() => {
+                    if (videoRef.current) {
+                      videoRef.current.muted = !isMuted;
+                      setIsMuted(!isMuted);
+                      setVolumeState(volume, !isMuted);
+                      syncChannel.post({
+                        type: 'SET_VOLUME',
+                        payload: { volume, muted: !isMuted },
+                      });
+                    }
+                  }}
+                  className="p-2 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer"
+                  title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
+                  aria-label={isMuted ? 'Unmute' : 'Mute'}
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="w-6 h-6 text-rose-400" />
+                  ) : (
+                    <Volume2 className="w-6 h-6" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    setVolume(val);
+                    setIsMuted(false);
+                    if (videoRef.current) {
+                      videoRef.current.volume = val;
+                      videoRef.current.muted = false;
+                    }
+                    setVolumeState(val, false);
+                    syncChannel.post({
+                      type: 'SET_VOLUME',
+                      payload: { volume: val, muted: false },
+                    });
+                  }}
+                  className="w-24 h-1.5 accent-white bg-white/25 rounded-full cursor-pointer"
+                  aria-label="Volume"
+                />
+              </div>
+            </div>
+
+            {/* Full-width Scrubber with readable timestamps */}
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium tabular-nums text-white/90 w-12 text-right select-none">
+                {formatTime(isScrubbing ? scrubTime : currentTime)}
+              </span>
+              <input
+                id="player-scrubber-slider"
+                type="range"
+                min="0"
+                max={duration > 0 ? duration : 100}
+                step="0.1"
+                value={isScrubbing ? scrubTime : currentTime}
+                onMouseDown={() => {
+                  isScrubbingRef.current = true;
+                  setIsScrubbing(true);
+                  setScrubTime(currentTime);
+                }}
+                onTouchStart={() => {
+                  isScrubbingRef.current = true;
+                  setIsScrubbing(true);
+                  setScrubTime(currentTime);
+                }}
+                onChange={(e) => {
+                  const targetSec = parseFloat(e.target.value);
+                  setScrubTime(targetSec);
+                  if (!isScrubbingRef.current) {
+                    setCurrentTime(targetSec);
+                    if (videoRef.current) {
+                      videoRef.current.currentTime = targetSec;
+                    }
+                    syncChannel.post({
+                      type: 'SEEK_TO',
+                      payload: { time: targetSec },
+                    });
                   }
-                  syncChannel.post({
-                    type: 'SEEK_TO',
-                    payload: { time: targetSec },
-                  });
-                }
-              }}
-              onMouseUp={() => {
-                isScrubbingRef.current = false;
-                setIsScrubbing(false);
-                setCurrentTime(scrubTime);
-                if (videoRef.current) {
-                  videoRef.current.currentTime = scrubTime;
-                }
-                syncChannel.post({
-                  type: 'SEEK_TO',
-                  payload: { time: scrubTime },
-                });
-                resetHudTimeout();
-              }}
-              onTouchEnd={() => {
-                isScrubbingRef.current = false;
-                setIsScrubbing(false);
-                setCurrentTime(scrubTime);
-                if (videoRef.current) {
-                  videoRef.current.currentTime = scrubTime;
-                }
-                syncChannel.post({
-                  type: 'SEEK_TO',
-                  payload: { time: scrubTime },
-                });
-                resetHudTimeout();
-              }}
-              onPointerUp={() => {
-                if (isScrubbingRef.current) {
+                }}
+                onMouseUp={() => {
                   isScrubbingRef.current = false;
                   setIsScrubbing(false);
                   setCurrentTime(scrubTime);
@@ -3172,224 +3365,40 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                     payload: { time: scrubTime },
                   });
                   resetHudTimeout();
-                }
-              }}
-              className="w-full h-1.5 hover:h-2 accent-white bg-white/25 rounded-full cursor-pointer transition-all"
-            />
-
-            {/* Single Clean Row of Large Controls */}
-            <div className="flex items-center justify-between gap-3">
-              {/* Left: Transport + Volume + Time */}
-              <div className="flex items-center gap-1.5 sm:gap-2.5">
-                <button
-                  id="player-play-pause-btn"
-                  onClick={() => syncChannel.post({ type: isPlaying ? 'PAUSE' : 'PLAY' })}
-                  className="p-2.5 rounded-full text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
-                  title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-                  aria-label={isPlaying ? 'Pause' : 'Play'}
-                >
-                  {isPlaying ? <Pause className="w-7 h-7 fill-current" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
-                </button>
-
-                <button
-                  id="player-prev-track-btn"
-                  onClick={handlePlayPrev}
-                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
-                  title="Previous (P)"
-                  aria-label="Previous"
-                >
-                  <SkipBack className="w-6 h-6 fill-current" />
-                </button>
-
-                <button
-                  id="player-rewind-1m-btn"
-                  onClick={() => handleSkip(-60)}
-                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
-                  title="Back 1 Minute"
-                  aria-label="Back 1 Minute"
-                >
-                  <Rewind className="w-6 h-6 fill-current" />
-                </button>
-
-                <button
-                  id="player-forward-1m-btn"
-                  onClick={() => handleSkip(60)}
-                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
-                  title="Forward 1 Minute"
-                  aria-label="Forward 1 Minute"
-                >
-                  <FastForward className="w-6 h-6 fill-current" />
-                </button>
-
-                <button
-                  id="player-next-track-btn"
-                  onClick={handlePlayNext}
-                  className="p-2.5 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
-                  title="Next (N)"
-                  aria-label="Next"
-                >
-                  <SkipForward className="w-6 h-6 fill-current" />
-                </button>
-
-                {/* Volume */}
-                <div className="hidden sm:flex items-center gap-2 ml-1">
-                  <button
-                    onClick={() => {
-                      if (videoRef.current) {
-                        videoRef.current.muted = !isMuted;
-                        setIsMuted(!isMuted);
-                        setVolumeState(volume, !isMuted);
-                        syncChannel.post({
-                          type: 'SET_VOLUME',
-                          payload: { volume, muted: !isMuted },
-                        });
-                      }
-                    }}
-                    className="p-2 rounded-full text-white/85 hover:text-white hover:bg-white/15 transition cursor-pointer"
-                    title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
-                    aria-label={isMuted ? 'Unmute' : 'Mute'}
-                  >
-                    {isMuted || volume === 0 ? (
-                      <VolumeX className="w-6 h-6 text-rose-400" />
-                    ) : (
-                      <Volume2 className="w-6 h-6" />
-                    )}
-                  </button>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value={isMuted ? 0 : volume}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      setVolume(val);
-                      setIsMuted(false);
-                      if (videoRef.current) {
-                        videoRef.current.volume = val;
-                        videoRef.current.muted = false;
-                      }
-                      setVolumeState(val, false);
-                      syncChannel.post({
-                        type: 'SET_VOLUME',
-                        payload: { volume: val, muted: false },
-                      });
-                    }}
-                    className="w-20 h-1.5 accent-white bg-white/25 rounded-full cursor-pointer"
-                    aria-label="Volume"
-                  />
-                </div>
-
-                {/* Time */}
-                <span className="text-sm font-medium tabular-nums text-white/90 ml-2 select-none">
-                  {formatTime(isScrubbing ? scrubTime : currentTime)}
-                  <span className="text-white/45 mx-1">/</span>
-                  <span className="text-white/70">{formatTime(duration)}</span>
-                </span>
-              </div>
-
-              {/* Right: Loop, Cast, Fit, PiP, Queue, Fullscreen (each once, large icons) */}
-              <div className="flex items-center gap-1 sm:gap-2">
-                <button
-                  onClick={() => {
-                    const nextLoop = !isLooping;
-                    setIsLooping(nextLoop);
-                    setLoopSetting(nextLoop);
-                    syncChannel.post({
-                      type: 'SET_LOOP',
-                      payload: { loop: nextLoop },
-                    });
-                  }}
-                  className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
-                    isLooping
-                      ? 'text-amber-400 bg-white/10'
-                      : 'text-white/80 hover:text-white hover:bg-white/15'
-                  }`}
-                  title={isLooping ? 'Loop On' : 'Loop Off'}
-                  aria-label="Toggle Loop"
-                >
-                  <Repeat className="w-6 h-6" />
-                </button>
-
-                <button
-                  id="player-cast-mode-btn"
-                  onClick={toggleCastMode}
-                  className={`relative p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
-                    castMode
-                      ? 'text-emerald-400 hover:bg-white/15'
-                      : 'text-white/60 hover:text-white hover:bg-white/15'
-                  }`}
-                  title={
-                    castMode
-                      ? `Cast Mode On${wakeLockActive ? ' (Screen Wake Lock active)' : ''}`
-                      : 'Cast Mode Off'
+                }}
+                onTouchEnd={() => {
+                  isScrubbingRef.current = false;
+                  setIsScrubbing(false);
+                  setCurrentTime(scrubTime);
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = scrubTime;
                   }
-                  aria-label="Toggle Cast Mode"
-                >
-                  <Cast className="w-6 h-6" />
-                  {castMode && wakeLockActive && (
-                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400" />
-                  )}
-                </button>
-
-                <button
-                  id="player-fit-mode-btn"
-                  onClick={cycleFitMode}
-                  className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
-                    fitMode !== 'contain'
-                      ? 'text-amber-400 bg-white/10'
-                      : 'text-white/80 hover:text-white hover:bg-white/15'
-                  }`}
-                  title={`Fit: ${fitMode}`}
-                  aria-label="Cycle video fit"
-                >
-                  <Expand className="w-6 h-6" />
-                </button>
-
-                {pipSupported && (
-                  <button
-                    id="player-pip-btn"
-                    onClick={togglePiP}
-                    className={`p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
-                      isPiP
-                        ? 'text-amber-400 bg-white/10'
-                        : 'text-white/80 hover:text-white hover:bg-white/15'
-                    }`}
-                    title={isPiP ? 'Exit PiP (I)' : 'Picture-in-Picture (I)'}
-                    aria-label="Picture-in-Picture"
-                  >
-                    <PictureInPicture2 className="w-6 h-6" />
-                  </button>
-                )}
-
-                <button
-                  id="player-queue-btn"
-                  onClick={() => setShowQueueOverlay((prev) => !prev)}
-                  className={`relative p-2.5 rounded-full transition cursor-pointer active:scale-90 ${
-                    showQueueOverlay
-                      ? 'text-amber-400 bg-white/10'
-                      : 'text-white/80 hover:text-white hover:bg-white/15'
-                  }`}
-                  title="Queue (Q)"
-                  aria-label="Queue"
-                >
-                  <ListVideo className="w-6 h-6" />
-                  {queueIds.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-black text-[11px] font-bold flex items-center justify-center tabular-nums">
-                      {queueIds.length}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  onClick={toggleFullscreen}
-                  className="p-2.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
-                  title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
-                  aria-label="Fullscreen"
-                >
-                  {isFullscreen ? <Minimize className="w-6 h-6" /> : <Maximize className="w-6 h-6" />}
-                </button>
-              </div>
+                  syncChannel.post({
+                    type: 'SEEK_TO',
+                    payload: { time: scrubTime },
+                  });
+                  resetHudTimeout();
+                }}
+                onPointerUp={() => {
+                  if (isScrubbingRef.current) {
+                    isScrubbingRef.current = false;
+                    setIsScrubbing(false);
+                    setCurrentTime(scrubTime);
+                    if (videoRef.current) {
+                      videoRef.current.currentTime = scrubTime;
+                    }
+                    syncChannel.post({
+                      type: 'SEEK_TO',
+                      payload: { time: scrubTime },
+                    });
+                    resetHudTimeout();
+                  }
+                }}
+                className="flex-1 h-1.5 hover:h-2 accent-white bg-white/25 rounded-full cursor-pointer transition-all"
+              />
+              <span className="text-sm font-medium tabular-nums text-white/75 w-12 select-none">
+                {formatTime(duration)}
+              </span>
             </div>
           </div>
         )}
