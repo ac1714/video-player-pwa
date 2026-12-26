@@ -36,6 +36,7 @@ import {
   ChevronsUp,
   Trash2,
   X,
+  Cast,
 } from 'lucide-react';
 import { MediaFile, SyncMessage } from '../types';
 import { getMediaFile, getMemoryFile, registerMemoryFile, getAllDirectoryHandles, getAllMediaFiles, getAllPlaylists, retrieveBinaryBlob, saveMediaFile, incrementPlayCount } from '../lib/db';
@@ -65,6 +66,8 @@ import {
 interface PlayerViewProps {
   embedded?: boolean;
   isExternalActive?: boolean;
+  mirrorPlayback?: boolean;
+  mirrorAudioEnabled?: boolean;
   onOpenPopout?: () => void;
   onBringBack?: () => void;
 }
@@ -72,6 +75,8 @@ interface PlayerViewProps {
 export const PlayerView: React.FC<PlayerViewProps> = ({
   embedded = false,
   isExternalActive = false,
+  mirrorPlayback = false,
+  mirrorAudioEnabled = false,
   onOpenPopout,
   onBringBack,
 }) => {
@@ -80,9 +85,16 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
   const [internalExternalActive, setInternalExternalActive] = useState<boolean>(isExternalActive);
   const activeExternal = isExternalActive || internalExternalActive;
   const isExternalActiveRef = useRef<boolean>(activeExternal);
+  const mirrorPlaybackRef = useRef<boolean>(mirrorPlayback);
+  const mirrorAudioRef = useRef<boolean>(mirrorAudioEnabled);
+  mirrorPlaybackRef.current = mirrorPlayback;
+  mirrorAudioRef.current = mirrorAudioEnabled;
   const prevIsExternalRef = useRef<boolean>(activeExternal);
   const wasAutoplayMutedRef = useRef<boolean>(false);
   const [showAutoplayUnmutePrompt, setShowAutoplayUnmutePrompt] = useState<boolean>(false);
+  const [castMode, setCastMode] = useState<boolean>(() => getCastProtectionSetting());
+  const [wakeLockActive, setWakeLockActive] = useState<boolean>(false);
+  const wakeLockRef = useRef<any>(null);
   const currentTrackRef = useRef<MediaFile | null>(null);
   const lastLoadedTrackIdRef = useRef<string | null>(null);
   const isLoadingTrackRef = useRef<boolean>(false);
@@ -190,8 +202,13 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     isExternalActiveRef.current = activeExternal;
 
     if (activeExternal && videoRef.current) {
-      pauseIntentionally();
-      videoRef.current.muted = true;
+      if (embedded && mirrorPlaybackRef.current) {
+        // Dual playback: keep Management preview playing in sync, muted by default to avoid double audio
+        videoRef.current.muted = !mirrorAudioRef.current;
+      } else {
+        pauseIntentionally();
+        videoRef.current.muted = true;
+      }
     } else if (wasExternal && !activeExternal && embedded) {
       // Pop-out tab closed: automatically resume playback in this window with unmuted audio
       const state = getActivePlaybackState();
@@ -322,8 +339,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
   }, [queueIds, refreshQueueFiles]);
 
   useEffect(() => {
+    const hasStoredQueue = typeof localStorage !== 'undefined' && localStorage.getItem('pwa_video_playback_queue') !== null;
     const q = getStoredQueue();
-    if (q.length > 0) {
+    if (q.length > 0 || hasStoredQueue) {
       setQueueIds(q);
       refreshQueueFiles(q);
     } else {
@@ -389,6 +407,68 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       type: 'STATE_CHANGE',
       payload: { state: 'playing', isPopout: !embedded },
     });
+  };
+
+  // Screen Wake Lock for Chromecast tab casting: prevents host display sleep from interrupting cast
+  useEffect(() => {
+    if (embedded) return;
+    let cancelled = false;
+
+    const releaseWakeLock = async () => {
+      if (wakeLockRef.current) {
+        try {
+          await wakeLockRef.current.release();
+        } catch {}
+        wakeLockRef.current = null;
+      }
+      if (!cancelled) setWakeLockActive(false);
+    };
+
+    const requestWakeLock = async () => {
+      if (!castMode || !isPlaying) {
+        await releaseWakeLock();
+        return;
+      }
+      const wl = (navigator as any).wakeLock;
+      if (!wl?.request) return;
+      try {
+        if (wakeLockRef.current && !wakeLockRef.current.released) return;
+        const sentinel = await wl.request('screen');
+        if (cancelled) {
+          sentinel.release().catch(() => {});
+          return;
+        }
+        wakeLockRef.current = sentinel;
+        setWakeLockActive(true);
+        sentinel.addEventListener('release', () => {
+          if (!cancelled) setWakeLockActive(false);
+        });
+      } catch {
+        // Wake Lock may be unavailable or require visible tab
+      }
+    };
+
+    requestWakeLock();
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVis);
+      releaseWakeLock();
+    };
+  }, [embedded, castMode, isPlaying]);
+
+  const toggleCastMode = () => {
+    const next = !castMode;
+    setCastMode(next);
+    castProtectionRef.current = next;
+    setCastProtectionSetting(next);
+    syncChannel.post({ type: 'SET_CAST_PROTECTION', payload: { enabled: next } });
   };
 
   // Check Picture in Picture support
@@ -1819,7 +1899,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           break;
 
         case 'LOAD_TRACK':
-          if (embedded && isExternalActiveRef.current) {
+          if (embedded && isExternalActiveRef.current && !mirrorPlaybackRef.current) {
             if (videoRef.current) {
               if (!videoRef.current.paused) videoRef.current.pause();
               videoRef.current.muted = true;
@@ -1835,7 +1915,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
             msg.payload.blob,
             seekTime,
             msg.payload.volume,
-            msg.payload.muted
+            embedded && isExternalActiveRef.current ? !mirrorAudioRef.current : msg.payload.muted
           );
           break;
 
@@ -1861,7 +1941,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
               videoRef.current.src !== window.location.href;
 
             if (!isAlreadyLoaded) {
-              if (!embedded || !isExternalActiveRef.current) {
+              if (!embedded || !isExternalActiveRef.current || mirrorPlaybackRef.current) {
                 playMediaBlob(fileRec, blob, pendingTrackRef.current?.autoPlay ?? true, pendingTrackRef.current?.startTime);
               }
             }
@@ -1870,7 +1950,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         }
 
         case 'PLAY':
-          if (embedded && isExternalActiveRef.current) {
+          if (embedded && isExternalActiveRef.current && !mirrorPlaybackRef.current) {
             if (videoRef.current) {
               if (!videoRef.current.paused) videoRef.current.pause();
               videoRef.current.muted = true;
@@ -1878,6 +1958,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
             return;
           }
           if (videoRef.current) {
+            if (embedded && isExternalActiveRef.current) {
+              videoRef.current.muted = !mirrorAudioRef.current;
+            }
             if (!videoRef.current.src || videoRef.current.src === window.location.href || videoRef.current.src === '') {
               const state = getActivePlaybackState();
               if (state.trackId) {
@@ -1896,7 +1979,9 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                     .play()
                     .then(() => {
                       setIsPlaying(true);
-                      syncChannel.post({ type: 'STATE_CHANGE', payload: { state: 'playing', isPopout: !embedded } });
+                      if (!embedded || !isExternalActiveRef.current) {
+                        syncChannel.post({ type: 'STATE_CHANGE', payload: { state: 'playing', isPopout: !embedded } });
+                      }
                     })
                     .catch(() => {});
                 }
@@ -1909,8 +1994,30 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           pauseIntentionally();
           break;
 
+        case 'TIME_UPDATE':
+          if (embedded && isExternalActiveRef.current && mirrorPlaybackRef.current && msg.payload?.isPopout) {
+            latestExternalTimeRef.current = msg.payload.currentTime;
+            if (msg.payload.trackId) latestExternalTrackIdRef.current = msg.payload.trackId;
+            if (msg.payload.trackId && currentTrackRef.current?.id !== msg.payload.trackId) {
+              loadTrackById(msg.payload.trackId, true, undefined, msg.payload.currentTime, undefined, !mirrorAudioRef.current);
+            } else if (videoRef.current && videoRef.current.readyState >= 1) {
+              const drift = Math.abs(videoRef.current.currentTime - msg.payload.currentTime);
+              if (drift > 0.85) {
+                try {
+                  videoRef.current.currentTime = msg.payload.currentTime;
+                } catch {}
+              }
+              if (videoRef.current.paused && !intentionalPauseRef.current) {
+                videoRef.current.muted = !mirrorAudioRef.current;
+                videoRef.current.play().catch(() => {});
+              }
+            }
+          }
+          break;
+
         case 'SET_CAST_PROTECTION':
           castProtectionRef.current = Boolean(msg.payload.enabled);
+          setCastMode(Boolean(msg.payload.enabled));
           setCastProtectionSetting(Boolean(msg.payload.enabled));
           break;
 
@@ -2312,6 +2419,11 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
   const onPlay = () => {
     if (embedded && isExternalActiveRef.current) {
+      if (mirrorPlaybackRef.current) {
+        if (videoRef.current) videoRef.current.muted = !mirrorAudioRef.current;
+        setIsPlaying(true);
+        return;
+      }
       pauseIntentionally();
       if (videoRef.current) {
         videoRef.current.muted = true;
@@ -2336,6 +2448,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
   const onPlaying = () => {
     if (embedded && isExternalActiveRef.current) {
+      if (mirrorPlaybackRef.current) {
+        if (videoRef.current) videoRef.current.muted = !mirrorAudioRef.current;
+        setIsPlaying(true);
+        setIsBuffering(false);
+        return;
+      }
       pauseIntentionally();
       if (videoRef.current) {
         videoRef.current.muted = true;
@@ -2537,6 +2655,10 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         }).catch(() => {});
       }
 
+      if (embedded && isExternalActiveRef.current) {
+        // Player Window owns play counts and queue advancement during dual playback
+        return;
+      }
       syncChannel.post({
         type: 'TRACK_ENDED',
         payload: { trackId: currentTrack.id },
@@ -2591,10 +2713,10 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       onTouchStart={handleMouseMove}
       className={`w-full h-full bg-black overflow-hidden flex items-center justify-center select-none ${
         embedded ? 'relative rounded-2xl border border-neutral-800' : 'fixed inset-0 z-40'
-      }`}
+      } ${!embedded && !showHud && isPlaying ? 'cursor-none' : ''}`}
     >
-      {/* If embedded and external window active, display overlay on top without tearing down video element */}
-      {embedded && activeExternal && (
+      {/* If embedded and external window active (and mirroring is off), display overlay */}
+      {embedded && activeExternal && !mirrorPlayback && (
         <div
           id="pwa-player-container-external"
           className="absolute inset-0 z-30 bg-neutral-950 flex flex-col items-center justify-center p-6 text-center select-none"
@@ -2741,12 +2863,15 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           </button>
         </div>
       )}
-      {/* Native HTML5 Video Element */}
+      {/* Native HTML5 Video Element (GPU-composited for smooth Chromecast tab casting) */}
       <video
         ref={videoRef}
         id="pwa-main-video-element"
         playsInline
+        preload="auto"
+        disableRemotePlayback={false}
         loop={isLooping}
+        style={{ transform: 'translateZ(0)', willChange: 'transform' }}
         onLoadedMetadata={onLoadedMetadata}
         onDurationChange={onDurationChange}
         onTimeUpdate={onTimeUpdate}
@@ -2916,7 +3041,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         >
           <div className="flex items-center gap-2 bg-black/80 backdrop-blur-md border border-neutral-800 px-3 py-1.5 rounded-xl text-xs">
             <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-semibold text-white">Player</span>
+            <span className="font-semibold text-white">{embedded ? 'Preview' : 'Player Window'}</span>
             {displayTrack && (
               <>
                 <span className="text-neutral-600">•</span>
@@ -2928,6 +3053,27 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Chromecast Optimization Toggle (Wake Lock + Audio-Focus Shield + Clean Canvas) */}
+            {!embedded && (
+              <button
+                id="player-cast-mode-btn"
+                onClick={toggleCastMode}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition cursor-pointer text-xs font-semibold ${
+                  castMode
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-md'
+                    : 'bg-black/80 hover:bg-neutral-900 border-neutral-800 text-neutral-400 hover:text-white'
+                }`}
+                title={
+                  castMode
+                    ? `Cast Mode On: Screen stays awake${wakeLockActive ? ' (Wake Lock active)' : ''} & playback is shielded from background tab pauses`
+                    : 'Enable Cast Mode (Screen Wake Lock + background pause protection for Chromecast)'
+                }
+              >
+                <Cast className="w-3.5 h-3.5" />
+                <span>{castMode ? (wakeLockActive ? 'Cast Ready' : 'Cast Mode') : 'Cast Off'}</span>
+              </button>
+            )}
+
             {/* Aspect Ratio / Fit Mode Button */}
             <button
               id="player-fit-mode-btn"
@@ -3039,10 +3185,22 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                 <button
                   id="player-rewind-1m-btn"
                   onClick={() => handleSkip(-60)}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
-                  title="Rewind 1 Minute (-60s)"
+                  className="px-2 py-1.5 sm:py-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 flex items-center gap-0.5 text-[10px] font-bold"
+                  title="Back 1 Minute (-60s)"
                 >
-                  <Rewind className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                  <Rewind className="w-3.5 h-3.5 fill-current" />
+                  <span className="hidden sm:inline">1m</span>
+                </button>
+
+                {/* Back 10s Button */}
+                <button
+                  id="player-back-10s-btn"
+                  onClick={() => handleSkip(-10)}
+                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 relative flex items-center justify-center"
+                  title="Back 10 Seconds (-10s)"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span className="absolute text-[7px] font-bold pt-0.5">10</span>
                 </button>
 
                 {/* Play/Pause Button */}
@@ -3068,14 +3226,26 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                   {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" fill="currentColor" />}
                 </button>
 
+                {/* Forward 10s Button */}
+                <button
+                  id="player-fwd-10s-btn"
+                  onClick={() => handleSkip(10)}
+                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 relative flex items-center justify-center"
+                  title="Forward 10 Seconds (+10s)"
+                >
+                  <RotateCw className="w-4 h-4" />
+                  <span className="absolute text-[7px] font-bold pt-0.5">10</span>
+                </button>
+
                 {/* Fast Forward 1m Button */}
                 <button
                   id="player-forward-1m-btn"
                   onClick={() => handleSkip(60)}
-                  className="p-1.5 sm:p-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95"
-                  title="Fast Forward 1 Minute (+60s)"
+                  className="px-2 py-1.5 sm:py-2 rounded-xl bg-neutral-800/90 hover:bg-neutral-700 text-neutral-300 hover:text-white transition cursor-pointer active:scale-95 flex items-center gap-0.5 text-[10px] font-bold"
+                  title="Forward 1 Minute (+60s)"
                 >
-                  <FastForward className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                  <span className="hidden sm:inline">1m</span>
+                  <FastForward className="w-3.5 h-3.5 fill-current" />
                 </button>
 
                 {/* Next Track Button */}

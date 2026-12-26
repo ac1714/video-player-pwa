@@ -42,6 +42,9 @@ import {
   HardDrive,
   AlertTriangle,
   RotateCcw,
+  RotateCw,
+  Download,
+  Upload,
   Lock,
   Monitor,
   Folder,
@@ -435,14 +438,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       setMediaFiles(files);
       setPlaylists(lists);
 
-      // Initialize or update queue with all available tracks
+      // Keep the user's queue intact: only prune IDs of deleted files.
+      // Never dump the entire library back into the queue on reload or playlist edits.
       setQueue((prevQueue) => {
-        if (prevQueue.length > 0) {
+        const hasStoredQueue = typeof localStorage !== 'undefined' && localStorage.getItem('pwa_video_playback_queue') !== null;
+        if (prevQueue.length > 0 || hasStoredQueue) {
           const valid = prevQueue.filter((id) => files.some((f) => f.id === id));
-          const newTrackIds = files.filter((f) => !valid.includes(f.id)).map((f) => f.id);
-          const merged = [...valid, ...newTrackIds];
-          setStoredQueue(merged);
-          return merged;
+          if (valid.length !== prevQueue.length) {
+            setStoredQueue(valid);
+          }
+          return valid;
         }
         const initialQueue = files.map((f) => f.id);
         setStoredQueue(initialQueue);
@@ -507,14 +512,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       switch (msg.type) {
         case 'PLAYER_CONNECTED': {
           setIsPlayerConnected(true);
-          const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-          if (videoEl) {
-            try {
-              videoEl.dataset.intentionalPause = '1';
-              if (!videoEl.paused) videoEl.pause();
-              videoEl.muted = true;
-            } catch {}
-          }
           // Sync current queue immediately to connected player
           syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: queueRef.current } });
 
@@ -696,7 +693,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
         case 'SYNC_PING': {
           setIsPlayerConnected(true);
-          syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: queueRef.current } });
           break;
         }
 
@@ -1334,16 +1330,26 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     dispatchSeek(newT);
   };
 
-  // Queue Operations
+  // Queue Operations (ref-safe & trackId-safe so concurrent host + remote edits never collide)
+  const resolveQueueIndex = (list: string[], index: number, trackId?: string): number => {
+    if (trackId) {
+      if (index >= 0 && index < list.length && list[index] === trackId) return index;
+      const found = list.indexOf(trackId);
+      if (found !== -1) return found;
+    }
+    return index >= 0 && index < list.length ? index : -1;
+  };
+
   const handleAddToQueue = (trackId: string, playNow: boolean = false, playNext: boolean = false) => {
-    const file = mediaFiles.find((f) => f.id === trackId);
+    const file = mediaFilesRef.current.find((f) => f.id === trackId);
+    const curActiveId = activeTrackIdRef.current || '';
     setQueue((prev) => {
       let next: string[];
       if (playNext) {
-        const activeIdx = prev.indexOf(activeTrackId || '');
+        const activeIdx = curActiveId ? prev.indexOf(curActiveId) : -1;
         if (activeIdx !== -1) {
           const filtered = prev.filter((id) => id !== trackId);
-          const insertIdx = filtered.indexOf(activeTrackId || '') + 1;
+          const insertIdx = filtered.indexOf(curActiveId) + 1;
           next = [...filtered.slice(0, insertIdx), trackId, ...filtered.slice(insertIdx)];
         } else {
           next = [trackId, ...prev.filter((id) => id !== trackId)];
@@ -1355,6 +1361,8 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
           next = [...prev, trackId];
         }
       }
+      queueRef.current = next;
+      setStoredQueue(next);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: next } });
       return next;
     });
@@ -1373,64 +1381,114 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   };
 
   const handleAddAllToQueue = () => {
-    const allIds = mediaFiles.map((f) => f.id);
+    const allIds = mediaFilesRef.current.map((f) => f.id);
+    setActivePlaylistIdState(null);
+    setActivePlaylistId(null);
     setQueue(allIds);
+    queueRef.current = allIds;
+    setStoredQueue(allIds);
     syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: allIds } });
     setStatusNotice(`Added all ${allIds.length} videos to queue`);
   };
 
   const handleClearQueue = () => {
+    setActivePlaylistIdState(null);
+    setActivePlaylistId(null);
     setQueue([]);
+    queueRef.current = [];
+    setStoredQueue([]);
     syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: [] } });
     setStatusNotice('Playback queue cleared');
   };
 
-  const handleRemoveFromQueue = (index: number) => {
+  const handleShuffleQueue = () => {
     setQueue((prev) => {
-      const removedId = prev[index];
-      const next = prev.filter((_, i) => i !== index);
+      if (prev.length < 2) return prev;
+      const curId = activeTrackIdRef.current;
+      const copy = [...prev];
+      // Keep currently playing track at the front if it's in the queue
+      let head: string | null = null;
+      if (curId) {
+        const idx = copy.indexOf(curId);
+        if (idx !== -1) {
+          head = copy.splice(idx, 1)[0];
+        }
+      }
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      const next = head ? [head, ...copy] : copy;
+      queueRef.current = next;
+      setStoredQueue(next);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: next } });
-      if (activeTrackId === removedId && next.length > 0) {
-        const nextId = next[index] || next[next.length - 1];
+      return next;
+    });
+    setStatusNotice('Queue shuffled');
+  };
+
+  const handleRemoveFromQueue = (index: number, trackId?: string) => {
+    setQueue((prev) => {
+      const targetIdx = resolveQueueIndex(prev, index, trackId);
+      if (targetIdx === -1) return prev;
+      const removedId = prev[targetIdx];
+      const next = prev.filter((_, i) => i !== targetIdx);
+      queueRef.current = next;
+      setStoredQueue(next);
+      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: next } });
+      if (activeTrackIdRef.current === removedId && next.length > 0) {
+        const nextId = next[targetIdx] || next[next.length - 1];
         dispatchLoadTrack(nextId, true);
       }
       return next;
     });
   };
 
-  const handleMoveQueueItem = (fromIndex: number, direction: 'up' | 'down') => {
-    const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
-    if (toIndex < 0 || toIndex >= queue.length) return;
+  const handleMoveQueueItem = (fromIndex: number, direction: 'up' | 'down', trackId?: string) => {
     setQueue((prev) => {
+      const idx = resolveQueueIndex(prev, fromIndex, trackId);
+      if (idx === -1) return prev;
+      const toIndex = direction === 'up' ? idx - 1 : idx + 1;
+      if (toIndex < 0 || toIndex >= prev.length) return prev;
       const copy = [...prev];
-      const [moved] = copy.splice(fromIndex, 1);
+      const [moved] = copy.splice(idx, 1);
       copy.splice(toIndex, 0, moved);
+      queueRef.current = copy;
+      setStoredQueue(copy);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
       return copy;
     });
   };
 
-  const handleMoveQueueItemToTop = (fromIndex: number) => {
-    if (fromIndex <= 0 || fromIndex >= queue.length) return;
-    const movedId = queue[fromIndex];
+  const handleMoveQueueItemToTop = (fromIndex: number, trackId?: string) => {
+    let movedId: string | undefined;
     setQueue((prev) => {
+      const idx = resolveQueueIndex(prev, fromIndex, trackId);
+      if (idx <= 0 || idx >= prev.length) return prev;
       const copy = [...prev];
-      const [moved] = copy.splice(fromIndex, 1);
+      const [moved] = copy.splice(idx, 1);
+      movedId = moved;
       copy.unshift(moved);
+      queueRef.current = copy;
+      setStoredQueue(copy);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
       return copy;
     });
-    const movedFile = mediaFiles.find((f) => f.id === movedId);
-    if (movedFile) {
-      setStatusNotice(`Moved "${movedFile.name}" to top of queue`);
+    if (movedId) {
+      const movedFile = mediaFilesRef.current.find((f) => f.id === movedId);
+      if (movedFile) {
+        setStatusNotice(`Moved "${movedFile.name}" to top of queue`);
+      }
     }
   };
 
   const handleMoveToTopOfQueue = (trackId: string) => {
-    const file = mediaFiles.find((f) => f.id === trackId);
+    const file = mediaFilesRef.current.find((f) => f.id === trackId);
     setQueue((prev) => {
       const filtered = prev.filter((id) => id !== trackId);
       const next = [trackId, ...filtered];
+      queueRef.current = next;
+      setStoredQueue(next);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: next } });
       return next;
     });
@@ -1440,11 +1498,14 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   };
 
   const handleReorderQueueDrag = (fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || toIndex >= queue.length) return;
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
     setQueue((prev) => {
+      if (fromIndex >= prev.length || toIndex >= prev.length) return prev;
       const copy = [...prev];
       const [moved] = copy.splice(fromIndex, 1);
       copy.splice(toIndex, 0, moved);
+      queueRef.current = copy;
+      setStoredQueue(copy);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
       return copy;
     });
@@ -1458,6 +1519,8 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     setActivePlaylistIdState(pl.id);
     setActivePlaylistId(pl.id);
     setQueue(pl.fileIds);
+    queueRef.current = pl.fileIds;
+    setStoredQueue(pl.fileIds);
     syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: pl.fileIds } });
     dispatchLoadTrack(pl.fileIds[0], true);
     setStatusNotice(`Playing "${pl.name}" (${pl.fileIds.length} tracks)`);
@@ -1475,10 +1538,121 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
           combined.push(id);
         }
       }
+      queueRef.current = combined;
+      setStoredQueue(combined);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: combined } });
       return combined;
     });
     setStatusNotice(`Added ${pl.fileIds.length} tracks from "${pl.name}" to queue`);
+  };
+
+  // Export & Import Playlists + Queue across devices (matched by relativePath or filename)
+  const handleExportPlaylistsAndQueue = () => {
+    const fileMap = new Map(mediaFilesRef.current.map((f) => [f.id, f]));
+    const refOf = (id: string) => {
+      const f = fileMap.get(id);
+      return f ? { name: f.name, relativePath: f.relativePath || f.name } : null;
+    };
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      playlists: playlistsRef.current.map((pl) => ({
+        name: pl.name,
+        tracks: pl.fileIds.map(refOf).filter(Boolean),
+      })),
+      queue: queueRef.current.map(refOf).filter(Boolean),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `video-player-playlists-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setStatusNotice(`Exported ${payload.playlists.length} playlists and ${payload.queue.length} queued items`);
+  };
+
+  const handleImportPlaylistsAndQueue = async (file: File) => {
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const files = mediaFilesRef.current;
+      const byPath = new Map<string, MediaFile>();
+      const byName = new Map<string, MediaFile>();
+      for (const f of files) {
+        if (f.relativePath) byPath.set(f.relativePath.toLowerCase(), f);
+        byName.set(f.name.toLowerCase(), f);
+      }
+      const matchTrack = (ref: { name?: string; relativePath?: string }): string | null => {
+        if (!ref) return null;
+        if (ref.relativePath) {
+          const hit = byPath.get(ref.relativePath.toLowerCase());
+          if (hit) return hit.id;
+        }
+        if (ref.name) {
+          const hit = byName.get(ref.name.toLowerCase());
+          if (hit) return hit.id;
+        }
+        return null;
+      };
+
+      let importedPlaylists = 0;
+      let matchedTracks = 0;
+      const existingByName = new Map(playlistsRef.current.map((p) => [p.name.trim().toLowerCase(), p]));
+
+      if (Array.isArray(data.playlists)) {
+        for (const item of data.playlists) {
+          const name = String(item?.name || '').trim();
+          if (!name) continue;
+          const ids: string[] = [];
+          if (Array.isArray(item.tracks)) {
+            for (const tr of item.tracks) {
+              const id = matchTrack(tr);
+              if (id && !ids.includes(id)) {
+                ids.push(id);
+                matchedTracks++;
+              }
+            }
+          }
+          const existing = existingByName.get(name.toLowerCase());
+          if (existing) {
+            const merged = [...existing.fileIds];
+            for (const id of ids) {
+              if (!merged.includes(id)) merged.push(id);
+            }
+            await updatePlaylist({ ...existing, fileIds: merged, updatedAt: Date.now() });
+          } else {
+            const created = await createPlaylist(name);
+            if (ids.length > 0) {
+              await updatePlaylist({ ...created, fileIds: ids, updatedAt: Date.now() });
+            }
+          }
+          importedPlaylists++;
+        }
+      }
+
+      if (Array.isArray(data.queue) && data.queue.length > 0) {
+        const qIds: string[] = [];
+        for (const tr of data.queue) {
+          const id = matchTrack(tr);
+          if (id && !qIds.includes(id)) qIds.push(id);
+        }
+        if (qIds.length > 0) {
+          setQueue(qIds);
+          queueRef.current = qIds;
+          setStoredQueue(qIds);
+          syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: qIds } });
+        }
+      }
+
+      await loadDatabase();
+      setStatusNotice(`Imported ${importedPlaylists} playlist${importedPlaylists === 1 ? '' : 's'} (${matchedTracks} matched videos)`);
+    } catch (err) {
+      console.error('Playlist import failed:', err);
+      setStatusNotice('Could not import playlists — invalid JSON file');
+    }
   };
 
   // Phone Remote: route commands from a paired phone into the same handlers the on-screen controls use
@@ -1515,8 +1689,22 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       case 'loop':
         handleToggleLoop(!!cmd.loop);
         break;
+      case 'autoPlayNext': {
+        const nextVal = !!cmd.enabled;
+        setAutoPlayNext(nextVal);
+        setAutoPlaySetting(nextVal);
+        syncChannel.post({ type: 'AUTOPLAY_CHANGE', payload: { autoPlay: nextVal } });
+        break;
+      }
       case 'playTrack': {
         if (!mediaFilesRef.current.some((f) => f.id === cmd.trackId)) break;
+        if (activePlaylistIdRef.current) {
+          const activePl = playlistsRef.current.find((p) => p.id === activePlaylistIdRef.current);
+          if (!activePl || !activePl.fileIds.includes(cmd.trackId)) {
+            setActivePlaylistIdState(null);
+            setActivePlaylistId(null);
+          }
+        }
         if (queueRef.current.includes(cmd.trackId)) {
           dispatchLoadTrack(cmd.trackId, true);
         } else {
@@ -1531,11 +1719,18 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
           setActivePlaylistIdState(pl.id);
           setActivePlaylistId(pl.id);
           setQueue(pl.fileIds);
+          queueRef.current = pl.fileIds;
+          setStoredQueue(pl.fileIds);
           syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: pl.fileIds } });
           dispatchLoadTrack(cmd.startTrackId, true);
         } else {
           handlePlayPlaylist(pl);
         }
+        break;
+      }
+      case 'addPlaylistToQueue': {
+        const pl = playlistsRef.current.find((p) => p.id === cmd.playlistId);
+        if (pl) handleAddPlaylistToQueue(pl);
         break;
       }
       case 'queueAdd':
@@ -1544,10 +1739,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
         }
         break;
       case 'queueRemove':
-        if (cmd.index >= 0 && cmd.index < queueRef.current.length) handleRemoveFromQueue(cmd.index);
+        handleRemoveFromQueue(cmd.index, cmd.trackId);
         break;
       case 'queueMove':
-        handleMoveQueueItem(cmd.index, cmd.direction);
+        handleMoveQueueItem(cmd.index, cmd.direction, cmd.trackId);
+        break;
+      case 'queueMoveToTop':
+        handleMoveQueueItemToTop(cmd.index, cmd.trackId);
+        break;
+      case 'queueShuffle':
+        handleShuffleQueue();
         break;
       case 'queueClear':
         handleClearQueue();
@@ -1555,6 +1756,60 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       case 'addTrackToPlaylist':
         handleAddTrackToPlaylistDirect(cmd.trackId, cmd.playlistId);
         break;
+      case 'removeTrackFromPlaylist': {
+        const pl = playlistsRef.current.find((p) => p.id === cmd.playlistId);
+        if (!pl) break;
+        removeFileFromPlaylist(cmd.trackId, cmd.playlistId).then(async () => {
+          await loadDatabase();
+          syncChannel.post({ type: 'PLAYLIST_MODIFIED', payload: { playlistId: cmd.playlistId } });
+        });
+        break;
+      }
+      case 'reorderPlaylistTrack': {
+        const pl = playlistsRef.current.find((p) => p.id === cmd.playlistId);
+        if (!pl) break;
+        const targetIndex = cmd.direction === 'up' ? cmd.index - 1 : cmd.index + 1;
+        if (cmd.index < 0 || cmd.index >= pl.fileIds.length || targetIndex < 0 || targetIndex >= pl.fileIds.length) break;
+        const newOrder = [...pl.fileIds];
+        const [moved] = newOrder.splice(cmd.index, 1);
+        newOrder.splice(targetIndex, 0, moved);
+        updatePlaylist({ ...pl, fileIds: newOrder, updatedAt: Date.now() }).then(async () => {
+          await loadDatabase();
+          syncChannel.post({ type: 'PLAYLIST_MODIFIED', payload: { playlistId: cmd.playlistId } });
+        });
+        break;
+      }
+      case 'createPlaylist': {
+        const name = String(cmd.name || '').trim();
+        if (!name) break;
+        createPlaylist(name).then(async (pl) => {
+          await loadDatabase();
+          setStatusNotice(`Created playlist "${pl.name}" from remote`);
+        });
+        break;
+      }
+      case 'renamePlaylist': {
+        const pl = playlistsRef.current.find((p) => p.id === cmd.playlistId);
+        const name = String(cmd.name || '').trim();
+        if (!pl || !name) break;
+        updatePlaylist({ ...pl, name, updatedAt: Date.now() }).then(async () => {
+          await loadDatabase();
+          syncChannel.post({ type: 'PLAYLIST_MODIFIED', payload: { playlistId: cmd.playlistId } });
+        });
+        break;
+      }
+      case 'deletePlaylist': {
+        const pl = playlistsRef.current.find((p) => p.id === cmd.playlistId);
+        if (!pl) break;
+        deletePlaylist(cmd.playlistId).then(async () => {
+          if (activePlaylistIdRef.current === cmd.playlistId) {
+            setActivePlaylistIdState(null);
+            setActivePlaylistId(null);
+          }
+          await loadDatabase();
+        });
+        break;
+      }
     }
   };
 
@@ -1577,8 +1832,8 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const handleAddTrackToPlaylistDirect = async (fileId: string, playlistId: string) => {
     await addFileToPlaylist(fileId, playlistId);
     await loadDatabase();
-    const pl = playlists.find((p) => p.id === playlistId);
-    const file = mediaFiles.find((f) => f.id === fileId);
+    const pl = playlistsRef.current.find((p) => p.id === playlistId);
+    const file = mediaFilesRef.current.find((f) => f.id === fileId);
     setStatusNotice(`Added "${file?.name || 'Video'}" to "${pl?.name || 'Playlist'}"`);
     setFileToAddToPlaylist(null);
   };
@@ -1586,6 +1841,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   // Direct DOM input refs for foolproof user-gesture activation across all browsers & iframes
   const folderInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const playlistImportInputRef = useRef<HTMLInputElement>(null);
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
 
   useEffect(() => {
@@ -2065,9 +2321,15 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
       {/* Top Header Navigation */}
       <header className="sticky top-0 z-30 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 md:px-8 py-3 flex items-center justify-between shadow-sm">
-        {/* Left: Title with Version Number Badge */}
+        {/* Left: Title, Experience Badge & Version */}
         <div className="flex items-center gap-2">
           <span className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Video Player</span>
+          <span
+            className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 select-none"
+            title="Management Window — organize library, playlists, queue, and preview playback"
+          >
+            Manage
+          </span>
           <span
             id="app-version-badge"
             className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 tracking-wide select-none"
@@ -2678,6 +2940,42 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
         {/* TAB 2: PLAYLISTS VIEW */}
         {activeTab === 'playlists' && (
           <section id="playlists-manager-section" className="space-y-4">
+            <input
+              ref={playlistImportInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImportPlaylistsAndQueue(f);
+                e.currentTarget.value = '';
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5">
+              <div className="text-xs text-neutral-500">
+                Sync playlists &amp; queue across host devices (matches videos by filename/path)
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  id="export-playlists-btn"
+                  onClick={handleExportPlaylistsAndQueue}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-xs font-semibold text-neutral-700 dark:text-neutral-200 transition cursor-pointer"
+                  title="Export all playlists and current queue as JSON"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export JSON</span>
+                </button>
+                <button
+                  id="import-playlists-btn"
+                  onClick={() => playlistImportInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                  title="Import playlists and queue JSON exported from another device"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import JSON</span>
+                </button>
+              </div>
+            </div>
             {playlists.length === 0 ? (
               <div className="rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-12 text-center">
                 <FolderHeart className="w-12 h-12 text-neutral-400 mx-auto mb-3 opacity-60" />
@@ -3238,10 +3536,21 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               <button
                 id="ctrl-rewind-1m-btn"
                 onClick={() => handleSkip(-60)}
-                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                title="Rewind 1 Minute (-60s)"
+                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
+                title="Back 1 Minute (-60s)"
               >
-                <Rewind className="w-4 h-4 fill-current" />
+                <Rewind className="w-3.5 h-3.5 fill-current" />
+                <span className="hidden sm:inline">1m</span>
+              </button>
+
+              <button
+                id="ctrl-back-10s-btn"
+                onClick={() => handleSkip(-10)}
+                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer relative flex items-center justify-center"
+                title="Back 10 Seconds (-10s)"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span className="absolute text-[7px] font-bold pt-0.5">10</span>
               </button>
 
               <button
@@ -3264,12 +3573,23 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
               </button>
 
               <button
+                id="ctrl-fwd-10s-btn"
+                onClick={() => handleSkip(10)}
+                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer relative flex items-center justify-center"
+                title="Forward 10 Seconds (+10s)"
+              >
+                <RotateCw className="w-4 h-4" />
+                <span className="absolute text-[7px] font-bold pt-0.5">10</span>
+              </button>
+
+              <button
                 id="ctrl-forward-1m-btn"
                 onClick={() => handleSkip(60)}
-                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                title="Fast Forward 1 Minute (+60s)"
+                className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
+                title="Forward 1 Minute (+60s)"
               >
-                <FastForward className="w-4 h-4 fill-current" />
+                <span className="hidden sm:inline">1m</span>
+                <FastForward className="w-3.5 h-3.5 fill-current" />
               </button>
 
               <button

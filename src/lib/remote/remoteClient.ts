@@ -21,6 +21,7 @@ import {
 } from './protocol';
 
 const PAIRING_KEY = 'pwa_remote_pairing';
+const PAIRINGS_LIST_KEY = 'pwa_remote_pairings';
 const DEVICE_ROLE_KEY = 'pwa_remote_device_role';
 const HEARTBEAT_MS = 4000;
 const DEAD_AFTER_MS = 35000;
@@ -30,6 +31,7 @@ export type ClientStatus = 'unpaired' | 'connecting' | 'connected' | 'host-offli
 export interface ClientSnapshot {
   status: ClientStatus;
   pairing: PairingInfo | null;
+  savedHosts: PairingInfo[];
   hostName: string | null;
   library: RemoteLibrary | null;
   playback: RemotePlaybackState | null;
@@ -40,6 +42,31 @@ export interface ClientSnapshot {
 }
 
 type Listener = (snap: ClientSnapshot) => void;
+
+export function loadSavedPairings(): PairingInfo[] {
+  try {
+    const rawList = localStorage.getItem(PAIRINGS_LIST_KEY);
+    if (rawList) {
+      const parsed = JSON.parse(rawList);
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((p): p is PairingInfo => !!(p && p.hostId && p.token));
+        if (valid.length > 0) return valid;
+      }
+    }
+    const single = loadPairing();
+    if (single) {
+      localStorage.setItem(PAIRINGS_LIST_KEY, JSON.stringify([single]));
+      return [single];
+    }
+  } catch {}
+  return [];
+}
+
+function savePairingsList(list: PairingInfo[]) {
+  try {
+    localStorage.setItem(PAIRINGS_LIST_KEY, JSON.stringify(list));
+  } catch {}
+}
 
 export function loadPairing(): PairingInfo | null {
   try {
@@ -84,6 +111,7 @@ function guessDeviceName(): string {
 
 class RemoteClient {
   private pairing: PairingInfo | null = null;
+  private savedHosts: PairingInfo[] = [];
   private peer: Peer | null = null;
   private conn: DataConnection | null = null;
   private status: ClientStatus = 'unpaired';
@@ -104,7 +132,12 @@ class RemoteClient {
   init() {
     if (this.started || typeof window === 'undefined') return;
     this.started = true;
-    this.pairing = loadPairing();
+    this.savedHosts = loadSavedPairings();
+    this.pairing = loadPairing() || this.savedHosts[0] || null;
+    if (this.pairing && !this.savedHosts.some((h) => h.hostId === this.pairing!.hostId)) {
+      this.savedHosts = [this.pairing, ...this.savedHosts];
+      savePairingsList(this.savedHosts);
+    }
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') this.kick();
@@ -123,10 +156,17 @@ class RemoteClient {
     return () => this.listeners.delete(listener);
   }
 
-  /** Store a new pairing (from a QR scan / link) and connect to it. */
+  /** Store a new pairing (from a QR scan / link), keep previous hosts, and connect to it. */
   pair(info: PairingInfo) {
     this.pairing = info;
     savePairing(info);
+    const existingIdx = this.savedHosts.findIndex((h) => h.hostId === info.hostId);
+    if (existingIdx >= 0) {
+      this.savedHosts = this.savedHosts.map((h, i) => (i === existingIdx ? { ...h, ...info } : h));
+    } else {
+      this.savedHosts = [info, ...this.savedHosts];
+    }
+    savePairingsList(this.savedHosts);
     setDeviceRole('remote');
     this.library = null;
     this.playback = null;
@@ -136,9 +176,51 @@ class RemoteClient {
     this.connect();
   }
 
+  /** Switch active remote connection to another saved host device. */
+  switchHost(hostId: string) {
+    const target = this.savedHosts.find((h) => h.hostId === hostId);
+    if (!target) return;
+    if (this.pairing?.hostId === target.hostId && this.status === 'connected') return;
+    this.pairing = target;
+    savePairing(target);
+    this.library = null;
+    this.playback = null;
+    this.hostName = target.hostName || null;
+    this.retryAttempt = 0;
+    this.teardown();
+    this.connect();
+  }
+
+  /** Remove one host (or the current host if omitted). Switches to another saved host if available. */
+  forgetHost(hostId?: string) {
+    const targetId = hostId || this.pairing?.hostId;
+    if (!targetId) {
+      this.forget();
+      return;
+    }
+    this.savedHosts = this.savedHosts.filter((h) => h.hostId !== targetId);
+    savePairingsList(this.savedHosts);
+    if (this.pairing?.hostId === targetId) {
+      const next = this.savedHosts[0] || null;
+      this.pairing = next;
+      savePairing(next);
+      this.library = null;
+      this.playback = null;
+      this.hostName = next?.hostName || null;
+      this.retryAttempt = 0;
+      this.teardown();
+      if (next) this.connect();
+      else this.setStatus('unpaired');
+    } else {
+      this.emit();
+    }
+  }
+
   forget() {
     this.pairing = null;
+    this.savedHosts = [];
     savePairing(null);
+    savePairingsList([]);
     this.library = null;
     this.playback = null;
     this.hostName = null;
@@ -164,6 +246,7 @@ class RemoteClient {
     return {
       status: this.status,
       pairing: this.pairing,
+      savedHosts: [...this.savedHosts],
       hostName: this.hostName || this.pairing?.hostName || null,
       library: this.library,
       playback: this.playback,
@@ -310,6 +393,10 @@ class RemoteClient {
         if (this.pairing && this.pairing.hostName !== msg.hostName) {
           this.pairing = { ...this.pairing, hostName: msg.hostName };
           savePairing(this.pairing);
+          this.savedHosts = this.savedHosts.map((h) =>
+            h.hostId === this.pairing!.hostId ? { ...h, hostName: msg.hostName } : h
+          );
+          savePairingsList(this.savedHosts);
         }
         this.retryAttempt = 0;
         this.startHeartbeat();

@@ -67,13 +67,22 @@ export type RemoteCommand =
   | { kind: 'prev' }
   | { kind: 'volume'; volume: number; muted: boolean }
   | { kind: 'loop'; loop: boolean }
+  | { kind: 'autoPlayNext'; enabled: boolean }
   | { kind: 'playTrack'; trackId: string }
   | { kind: 'playPlaylist'; playlistId: string; startTrackId?: string }
+  | { kind: 'addPlaylistToQueue'; playlistId: string }
   | { kind: 'queueAdd'; trackId: string; playNext?: boolean }
-  | { kind: 'queueRemove'; index: number }
-  | { kind: 'queueMove'; index: number; direction: 'up' | 'down' }
+  | { kind: 'queueRemove'; index: number; trackId?: string }
+  | { kind: 'queueMove'; index: number; direction: 'up' | 'down'; trackId?: string }
+  | { kind: 'queueMoveToTop'; index: number; trackId?: string }
+  | { kind: 'queueShuffle' }
   | { kind: 'queueClear' }
-  | { kind: 'addTrackToPlaylist'; trackId: string; playlistId: string };
+  | { kind: 'addTrackToPlaylist'; trackId: string; playlistId: string }
+  | { kind: 'removeTrackFromPlaylist'; trackId: string; playlistId: string }
+  | { kind: 'reorderPlaylistTrack'; playlistId: string; index: number; direction: 'up' | 'down' }
+  | { kind: 'createPlaylist'; name: string }
+  | { kind: 'renamePlaylist'; playlistId: string; name: string }
+  | { kind: 'deletePlaylist'; playlistId: string };
 
 /** Phone -> Chromebook */
 export type RemoteToHostMessage =

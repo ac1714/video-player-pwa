@@ -12,6 +12,8 @@ import {
   Pause,
   SkipBack,
   SkipForward,
+  Rewind,
+  FastForward,
   RotateCcw,
   RotateCw,
   Volume2,
@@ -26,6 +28,11 @@ import {
   ListStart,
   ChevronUp,
   ChevronDown,
+  ChevronsUp,
+  Shuffle,
+  Plus,
+  Edit2,
+  Check,
   Trash2,
   X,
   Wifi,
@@ -69,6 +76,7 @@ function useClientSnapshot(): ClientSnapshot {
   const [snap, setSnap] = useState<ClientSnapshot>(() => ({
     status: 'unpaired',
     pairing: null,
+    savedHosts: [],
     hostName: null,
     library: null,
     playback: null,
@@ -120,6 +128,12 @@ export const RemoteView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [expandedPlaylist, setExpandedPlaylist] = useState<string | null>(null);
   const [playlistPickerTrack, setPlaylistPickerTrack] = useState<RemoteTrack | null>(null);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [showNewPlaylistInput, setShowNewPlaylistInput] = useState(false);
+  const [renamingPlaylistId, setRenamingPlaylistId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [showAddHostInput, setShowAddHostInput] = useState(false);
+  const [addHostLink, setAddHostLink] = useState('');
   const toastTimer = useRef<number | null>(null);
   const volumeSendTimer = useRef<number | null>(null);
 
@@ -210,7 +224,12 @@ export const RemoteView: React.FC = () => {
               <MonitorSmartphone className="h-5 w-5 text-black" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[15px] font-bold leading-tight truncate font-display">{snap.hostName || 'Video Player'}</h1>
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-[15px] font-bold leading-tight truncate font-display">{snap.hostName || 'Video Player'}</h1>
+                <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 shrink-0">
+                  Remote
+                </span>
+              </div>
               <ConnectionPill snap={snap} />
             </div>
           </div>
@@ -226,7 +245,99 @@ export const RemoteView: React.FC = () => {
             {menuOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                <div className="absolute right-0 top-11 z-50 w-56 rounded-2xl bg-neutral-900/95 backdrop-blur-xl border border-white/10 shadow-2xl p-1.5 text-sm remote-pop">
+                <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl bg-neutral-900/95 backdrop-blur-xl border border-white/10 shadow-2xl p-1.5 text-sm remote-pop">
+                  {/* Multi-Host Switcher */}
+                  {snap.savedHosts.length > 0 && (
+                    <div className="px-2 py-1.5 border-b border-white/10 mb-1">
+                      <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500 px-1 mb-1">Paired Devices</p>
+                      <div className="space-y-0.5 max-h-36 overflow-y-auto">
+                        {snap.savedHosts.map((host) => {
+                          const isCurrent = snap.pairing?.hostId === host.hostId;
+                          return (
+                            <div key={host.hostId} className="flex items-center gap-1">
+                              <button
+                                onClick={() => {
+                                  remoteClient.switchHost(host.hostId);
+                                  setMenuOpen(false);
+                                  showToast(`Switched to ${host.hostName || 'Device'}`);
+                                }}
+                                className={`flex-1 flex items-center justify-between px-2 py-1.5 rounded-lg text-xs text-left transition ${
+                                  isCurrent ? 'bg-amber-400/15 text-amber-300 font-semibold' : 'text-neutral-300 hover:bg-white/5'
+                                }`}
+                              >
+                                <span className="truncate">{host.hostName || host.hostId.slice(-6)}</span>
+                                {isCurrent && <Check className="h-3.5 w-3.5 shrink-0" />}
+                              </button>
+                              {snap.savedHosts.length > 1 && (
+                                <button
+                                  onClick={() => remoteClient.forgetHost(host.hostId)}
+                                  className="p-1.5 text-neutral-500 hover:text-rose-400 rounded-lg"
+                                  title="Remove device"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Add another host by pasting pairing link */}
+                  {showAddHostInput ? (
+                    <div className="p-2 space-y-1.5 border-b border-white/10 mb-1">
+                      <input
+                        type="url"
+                        value={addHostLink}
+                        onChange={(e) => setAddHostLink(e.target.value)}
+                        placeholder="Paste pairing link…"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 text-xs text-white placeholder:text-neutral-500 outline-none focus:border-amber-400/50"
+                        autoFocus
+                      />
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => {
+                            try {
+                              const u = new URL(addHostLink.trim());
+                              const info = decodePairingFragment(u.hash);
+                              if (info) {
+                                remoteClient.pair(info);
+                                setAddHostLink('');
+                                setShowAddHostInput(false);
+                                setMenuOpen(false);
+                                showToast(`Paired ${info.hostName || 'new device'}`);
+                              } else {
+                                showToast('Invalid pairing link');
+                              }
+                            } catch {
+                              showToast('Invalid pairing link');
+                            }
+                          }}
+                          className="flex-1 py-1.5 rounded-lg bg-amber-400 text-black text-xs font-bold"
+                        >
+                          Pair
+                        </button>
+                        <button
+                          onClick={() => {
+                            setShowAddHostInput(false);
+                            setAddHostLink('');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs text-neutral-300"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setShowAddHostInput(true)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/5 text-left text-xs text-amber-300 font-medium"
+                    >
+                      <Plus className="h-4 w-4" /> Pair another computer
+                    </button>
+                  )}
+
                   <button
                     id="remote-open-full-app-btn"
                     onClick={() => {
@@ -238,17 +349,17 @@ export const RemoteView: React.FC = () => {
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-white/5 text-left"
                   >
-                    <ExternalLink className="h-4 w-4 text-neutral-400" /> Open full app on this phone
+                    <ExternalLink className="h-4 w-4 text-neutral-400" /> Switch to Management app
                   </button>
                   <button
                     id="remote-forget-btn"
                     onClick={() => {
                       setMenuOpen(false);
-                      if (window.confirm('Unpair this phone? You will need to scan the QR code again.')) remoteClient.forget();
+                      if (window.confirm(`Unpair "${snap.hostName || 'this computer'}"?`)) remoteClient.forgetHost();
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-rose-500/10 text-rose-400 text-left"
                   >
-                    <Unlink className="h-4 w-4" /> Unpair this phone
+                    <Unlink className="h-4 w-4" /> Unpair current computer
                   </button>
                 </div>
               </>
@@ -338,14 +449,20 @@ export const RemoteView: React.FC = () => {
               </div>
             </div>
 
-            {/* Transport */}
-            <div className="mt-3 flex items-center justify-between">
+            {/* Transport (matched across Management, Player Window & Remote: Prev, -1m, -10s, Play/Pause, +10s, +1m, Next) */}
+            <div className="mt-3 flex items-center justify-between gap-1">
               <TransportButton id="remote-prev-btn" label="Previous" onClick={() => send({ kind: 'prev' })}>
-                <SkipBack className="h-6 w-6" fill="currentColor" />
+                <SkipBack className="h-5 w-5" fill="currentColor" />
+              </TransportButton>
+              <TransportButton id="remote-back1m-btn" label="Back 1 minute" onClick={() => send({ kind: 'skip', delta: -60 })}>
+                <span className="flex flex-col items-center leading-none">
+                  <Rewind className="h-5 w-5" fill="currentColor" />
+                  <span className="text-[9px] font-bold text-neutral-400 mt-0.5">1m</span>
+                </span>
               </TransportButton>
               <TransportButton id="remote-back10-btn" label="Back 10 seconds" onClick={() => send({ kind: 'skip', delta: -10 })}>
                 <span className="relative">
-                  <RotateCcw className="h-7 w-7" />
+                  <RotateCcw className="h-6 w-6" />
                   <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold pt-0.5">10</span>
                 </span>
               </TransportButton>
@@ -353,18 +470,24 @@ export const RemoteView: React.FC = () => {
                 id="remote-play-pause-btn"
                 onClick={togglePlay}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="h-[72px] w-[72px] rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-black flex items-center justify-center shadow-[0_10px_40px_-8px_rgba(251,146,60,0.7)] active:scale-90 transition-transform duration-150"
+                className="h-[64px] w-[64px] shrink-0 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-black flex items-center justify-center shadow-[0_10px_40px_-8px_rgba(251,146,60,0.7)] active:scale-90 transition-transform duration-150"
               >
-                {isPlaying ? <Pause className="h-8 w-8" fill="currentColor" /> : <Play className="h-8 w-8 translate-x-0.5" fill="currentColor" />}
+                {isPlaying ? <Pause className="h-7 w-7" fill="currentColor" /> : <Play className="h-7 w-7 translate-x-0.5" fill="currentColor" />}
               </button>
               <TransportButton id="remote-fwd10-btn" label="Forward 10 seconds" onClick={() => send({ kind: 'skip', delta: 10 })}>
                 <span className="relative">
-                  <RotateCw className="h-7 w-7" />
+                  <RotateCw className="h-6 w-6" />
                   <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold pt-0.5">10</span>
                 </span>
               </TransportButton>
+              <TransportButton id="remote-fwd1m-btn" label="Forward 1 minute" onClick={() => send({ kind: 'skip', delta: 60 })}>
+                <span className="flex flex-col items-center leading-none">
+                  <FastForward className="h-5 w-5" fill="currentColor" />
+                  <span className="text-[9px] font-bold text-neutral-400 mt-0.5">1m</span>
+                </span>
+              </TransportButton>
               <TransportButton id="remote-next-btn" label="Next" onClick={() => send({ kind: 'next' })}>
-                <SkipForward className="h-6 w-6" fill="currentColor" />
+                <SkipForward className="h-5 w-5" fill="currentColor" />
               </TransportButton>
             </div>
 
@@ -454,50 +577,180 @@ export const RemoteView: React.FC = () => {
                 trackMap={trackMap}
                 activeId={pb?.trackId || null}
                 isPlaying={!!isPlaying}
+                autoPlayNext={pb?.autoPlayNext ?? true}
+                onToggleAutoPlay={() =>
+                  send({ kind: 'autoPlayNext', enabled: !(pb?.autoPlayNext ?? true) }, (pb?.autoPlayNext ?? true) ? 'Auto-play off' : 'Auto-play on')
+                }
                 onPlay={(id) => send({ kind: 'playTrack', trackId: id })}
-                onMove={(i, d) => send({ kind: 'queueMove', index: i, direction: d })}
-                onRemove={(i) => send({ kind: 'queueRemove', index: i }, 'Removed from queue')}
+                onMove={(i, d, id) => send({ kind: 'queueMove', index: i, direction: d, trackId: id })}
+                onMoveToTop={(i, id) => send({ kind: 'queueMoveToTop', index: i, trackId: id }, 'Moved to top')}
+                onShuffle={() => send({ kind: 'queueShuffle' }, 'Queue shuffled')}
+                onRemove={(i, id) => send({ kind: 'queueRemove', index: i, trackId: id }, 'Removed from queue')}
                 onClear={() => {
                   if (window.confirm('Clear the whole queue?')) send({ kind: 'queueClear' }, 'Queue cleared');
                 }}
               />
             ) : tab === 'playlists' ? (
-              <div className="space-y-2">
-                {snap.library.playlists.length === 0 && <EmptyState text="No playlists yet. Create them on your computer." />}
+              <div className="space-y-2.5">
+                {/* Create New Playlist */}
+                {showNewPlaylistInput ? (
+                  <div className="flex items-center gap-2 p-2 rounded-2xl bg-white/[0.04] border border-white/10">
+                    <input
+                      type="text"
+                      value={newPlaylistName}
+                      onChange={(e) => setNewPlaylistName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newPlaylistName.trim()) {
+                          send({ kind: 'createPlaylist', name: newPlaylistName.trim() }, `Created “${newPlaylistName.trim()}”`);
+                          setNewPlaylistName('');
+                          setShowNewPlaylistInput(false);
+                        }
+                      }}
+                      placeholder="New playlist name…"
+                      className="flex-1 bg-transparent px-2 py-1.5 text-sm text-white placeholder:text-neutral-500 outline-none"
+                      autoFocus
+                    />
+                    <button
+                      onClick={() => {
+                        if (!newPlaylistName.trim()) return;
+                        send({ kind: 'createPlaylist', name: newPlaylistName.trim() }, `Created “${newPlaylistName.trim()}”`);
+                        setNewPlaylistName('');
+                        setShowNewPlaylistInput(false);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-amber-400 text-black text-xs font-bold active:scale-95 transition"
+                    >
+                      Create
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowNewPlaylistInput(false);
+                        setNewPlaylistName('');
+                      }}
+                      className="p-1.5 rounded-xl text-neutral-400 hover:text-white"
+                      aria-label="Cancel"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    id="remote-create-playlist-btn"
+                    onClick={() => setShowNewPlaylistInput(true)}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] border border-dashed border-white/15 text-xs font-semibold text-amber-300 active:scale-[0.99] transition"
+                  >
+                    <Plus className="h-4 w-4" /> New Playlist
+                  </button>
+                )}
+
+                {snap.library.playlists.length === 0 && <EmptyState text="No playlists yet. Tap “New Playlist” above to create one." />}
                 {snap.library.playlists.map((pl) => {
                   const open = expandedPlaylist === pl.id;
                   const active = pb?.playlistId === pl.id;
+                  const isRenaming = renamingPlaylistId === pl.id;
                   return (
                     <div key={pl.id} className={`rounded-2xl border transition ${active ? 'border-amber-400/40 bg-amber-400/[0.06]' : 'border-white/10 bg-white/[0.03]'}`}>
-                      <div className="flex items-center gap-3 p-3">
-                        <button
-                          onClick={() => setExpandedPlaylist(open ? null : pl.id)}
-                          className="flex-1 min-w-0 flex items-center gap-3 text-left"
-                          aria-expanded={open}
-                        >
-                          <div className="h-11 w-11 shrink-0 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center">
-                            <ListMusic className="h-5 w-5" />
+                      <div className="flex items-center gap-2 p-3">
+                        {isRenaming ? (
+                          <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                            <input
+                              type="text"
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && renameValue.trim()) {
+                                  send({ kind: 'renamePlaylist', playlistId: pl.id, name: renameValue.trim() }, 'Playlist renamed');
+                                  setRenamingPlaylistId(null);
+                                }
+                              }}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white/10 text-sm text-white outline-none"
+                              autoFocus
+                            />
+                            <button
+                              onClick={() => {
+                                if (renameValue.trim()) {
+                                  send({ kind: 'renamePlaylist', playlistId: pl.id, name: renameValue.trim() }, 'Playlist renamed');
+                                }
+                                setRenamingPlaylistId(null);
+                              }}
+                              className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300"
+                              aria-label="Save name"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => setRenamingPlaylistId(null)}
+                              className="p-2 rounded-xl bg-white/5 text-neutral-400"
+                              aria-label="Cancel rename"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold truncate">{pl.name}</p>
-                            <p className="text-xs text-neutral-400">
-                              {pl.fileIds.length} video{pl.fileIds.length === 1 ? '' : 's'}
-                              {active && <span className="text-amber-400"> · playing</span>}
-                            </p>
-                          </div>
-                          {open ? <ChevronUp className="h-4 w-4 text-neutral-500 ml-auto" /> : <ChevronDown className="h-4 w-4 text-neutral-500 ml-auto" />}
-                        </button>
-                        <button
-                          onClick={() => send({ kind: 'playPlaylist', playlistId: pl.id }, `Playing “${pl.name}”`)}
-                          disabled={pl.fileIds.length === 0}
-                          className="h-10 w-10 shrink-0 rounded-full bg-white text-black flex items-center justify-center active:scale-90 transition disabled:opacity-30"
-                          aria-label={`Play playlist ${pl.name}`}
-                        >
-                          <Play className="h-4.5 w-4.5 translate-x-px" fill="currentColor" />
-                        </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => setExpandedPlaylist(open ? null : pl.id)}
+                              className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                              aria-expanded={open}
+                            >
+                              <div className="h-11 w-11 shrink-0 rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center">
+                                <ListMusic className="h-5 w-5" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-semibold truncate">{pl.name}</p>
+                                <p className="text-xs text-neutral-400">
+                                  {pl.fileIds.length} video{pl.fileIds.length === 1 ? '' : 's'}
+                                  {active && <span className="text-amber-400"> · playing</span>}
+                                </p>
+                              </div>
+                              {open ? <ChevronUp className="h-4 w-4 text-neutral-500 ml-auto" /> : <ChevronDown className="h-4 w-4 text-neutral-500 ml-auto" />}
+                            </button>
+                            <button
+                              onClick={() => send({ kind: 'addPlaylistToQueue', playlistId: pl.id }, `Queued “${pl.name}”`)}
+                              disabled={pl.fileIds.length === 0}
+                              className="h-9 w-9 shrink-0 rounded-full bg-white/10 text-neutral-200 flex items-center justify-center active:scale-90 transition disabled:opacity-30"
+                              aria-label={`Add playlist ${pl.name} to queue`}
+                              title="Add playlist to queue"
+                            >
+                              <ListPlus className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => send({ kind: 'playPlaylist', playlistId: pl.id }, `Playing “${pl.name}”`)}
+                              disabled={pl.fileIds.length === 0}
+                              className="h-9 w-9 shrink-0 rounded-full bg-white text-black flex items-center justify-center active:scale-90 transition disabled:opacity-30"
+                              aria-label={`Play playlist ${pl.name}`}
+                              title="Play playlist now"
+                            >
+                              <Play className="h-4 w-4 translate-x-px" fill="currentColor" />
+                            </button>
+                          </>
+                        )}
                       </div>
                       {open && (
                         <div className="px-2 pb-2 remote-pop">
+                          <div className="flex items-center justify-end gap-2 px-2 pb-2 mb-1 border-b border-white/10">
+                            <button
+                              onClick={() => {
+                                setRenamingPlaylistId(pl.id);
+                                setRenameValue(pl.name);
+                              }}
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-neutral-300"
+                            >
+                              <Edit2 className="h-3 w-3" /> Rename
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (window.confirm(`Delete playlist “${pl.name}”?`)) {
+                                  send({ kind: 'deletePlaylist', playlistId: pl.id }, `Deleted “${pl.name}”`);
+                                }
+                              }}
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-medium text-rose-400"
+                            >
+                              <Trash2 className="h-3 w-3" /> Delete
+                            </button>
+                          </div>
+                          {pl.fileIds.length === 0 && (
+                            <p className="text-center text-xs text-neutral-500 py-4">Empty playlist — add videos from the Library tab.</p>
+                          )}
                           {pl.fileIds.map((fid, idx) => {
                             const t = trackMap.get(fid);
                             if (!t) return null;
@@ -509,6 +762,28 @@ export const RemoteView: React.FC = () => {
                                 active={pb?.trackId === fid}
                                 isPlaying={!!isPlaying}
                                 onPlay={() => send({ kind: 'playPlaylist', playlistId: pl.id, startTrackId: fid })}
+                                actions={
+                                  <>
+                                    <IconAction
+                                      label="Move up"
+                                      onClick={() => send({ kind: 'reorderPlaylistTrack', playlistId: pl.id, index: idx, direction: 'up' })}
+                                    >
+                                      <ChevronUp className="h-4 w-4" />
+                                    </IconAction>
+                                    <IconAction
+                                      label="Move down"
+                                      onClick={() => send({ kind: 'reorderPlaylistTrack', playlistId: pl.id, index: idx, direction: 'down' })}
+                                    >
+                                      <ChevronDown className="h-4 w-4" />
+                                    </IconAction>
+                                    <IconAction
+                                      label="Remove from playlist"
+                                      onClick={() => send({ kind: 'removeTrackFromPlaylist', trackId: fid, playlistId: pl.id }, 'Removed from playlist')}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </IconAction>
+                                  </>
+                                }
                               />
                             );
                           })}
@@ -743,21 +1018,44 @@ const QueueList: React.FC<{
   trackMap: Map<string, RemoteTrack>;
   activeId: string | null;
   isPlaying: boolean;
+  autoPlayNext: boolean;
+  onToggleAutoPlay: () => void;
   onPlay: (id: string) => void;
-  onMove: (index: number, dir: 'up' | 'down') => void;
-  onRemove: (index: number) => void;
+  onMove: (index: number, dir: 'up' | 'down', trackId: string) => void;
+  onMoveToTop: (index: number, trackId: string) => void;
+  onShuffle: () => void;
+  onRemove: (index: number, trackId: string) => void;
   onClear: () => void;
-}> = ({ queue, trackMap, activeId, isPlaying, onPlay, onMove, onRemove, onClear }) => {
+}> = ({ queue, trackMap, activeId, isPlaying, autoPlayNext, onToggleAutoPlay, onPlay, onMove, onMoveToTop, onShuffle, onRemove, onClear }) => {
   if (queue.length === 0) return <EmptyState text="The queue is empty. Add videos from Library or Playlists." />;
   return (
     <div>
-      <div className="flex items-center justify-between px-1 pb-2">
-        <p className="text-xs text-neutral-500">
+      <div className="flex items-center justify-between gap-2 px-1 pb-2">
+        <p className="text-xs text-neutral-500 truncate">
           {queue.length} in queue{activeId && queue.includes(activeId) ? ` · #${queue.indexOf(activeId) + 1} playing` : ''}
         </p>
-        <button id="remote-clear-queue-btn" onClick={onClear} className="text-xs font-semibold text-neutral-400 active:text-rose-400 px-2 py-1">
-          Clear
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={onToggleAutoPlay}
+            className={`text-[11px] font-semibold px-2 py-1 rounded-lg border transition ${
+              autoPlayNext ? 'bg-amber-400/15 border-amber-400/30 text-amber-300' : 'border-white/10 text-neutral-500'
+            }`}
+            title="Toggle Auto-Play Next"
+          >
+            Auto-Next
+          </button>
+          <button
+            onClick={onShuffle}
+            className="p-1.5 rounded-lg bg-white/5 text-neutral-300 active:scale-95 transition"
+            title="Shuffle queue"
+            aria-label="Shuffle queue"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+          </button>
+          <button id="remote-clear-queue-btn" onClick={onClear} className="text-xs font-semibold text-neutral-400 active:text-rose-400 px-2 py-1">
+            Clear
+          </button>
+        </div>
       </div>
       <div className="space-y-0.5">
         {queue.map((id, i) => {
@@ -773,13 +1071,18 @@ const QueueList: React.FC<{
               onPlay={() => onPlay(id)}
               actions={
                 <>
-                  <IconAction label="Move up" onClick={() => onMove(i, 'up')}>
+                  {i > 0 && (
+                    <IconAction label="Move to top" onClick={() => onMoveToTop(i, id)}>
+                      <ChevronsUp className="h-4 w-4" />
+                    </IconAction>
+                  )}
+                  <IconAction label="Move up" onClick={() => onMove(i, 'up', id)}>
                     <ChevronUp className="h-4 w-4" />
                   </IconAction>
-                  <IconAction label="Move down" onClick={() => onMove(i, 'down')}>
+                  <IconAction label="Move down" onClick={() => onMove(i, 'down', id)}>
                     <ChevronDown className="h-4 w-4" />
                   </IconAction>
-                  <IconAction label="Remove" onClick={() => onRemove(i)}>
+                  <IconAction label="Remove" onClick={() => onRemove(i, id)}>
                     <Trash2 className="h-4 w-4" />
                   </IconAction>
                 </>

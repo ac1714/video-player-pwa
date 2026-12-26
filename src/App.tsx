@@ -57,7 +57,7 @@ function getInitialViewMode(): 'controller' | 'player' | 'split' | 'remote' {
   ) {
     return 'player';
   }
-  if (path.includes('controller.html') || viewParam === 'controller') {
+  if (path.includes('controller.html') || viewParam === 'controller' || viewParam === 'manage') {
     return 'controller';
   }
   return 'split';
@@ -68,6 +68,7 @@ export default function App() {
   const [activeTrackId, setActiveTrackId] = useState<string>(() => getActivePlaybackState().trackId || '');
   const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
   const [isExternalActive, setIsExternalActive] = useState<boolean>(false);
+  const [mirrorAudioEnabled, setMirrorAudioEnabled] = useState<boolean>(false);
 
   const latestTrackIdRef = useRef<string>(getActivePlaybackState().trackId || '');
   const latestTimeRef = useRef<number>(getActivePlaybackState().lastTime || 0);
@@ -103,10 +104,8 @@ export default function App() {
         if (msg.payload?.isPopout && viewMode !== 'player') {
           setIsExternalActive(true);
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-          if (videoEl) {
+          if (videoEl && !mirrorAudioEnabled) {
             try {
-              videoEl.dataset.intentionalPause = '1';
-              if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
           }
@@ -120,10 +119,8 @@ export default function App() {
         if (msg.payload?.isPopout && viewMode !== 'player') {
           setIsExternalActive(true);
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-          if (videoEl) {
+          if (videoEl && !mirrorAudioEnabled) {
             try {
-              videoEl.dataset.intentionalPause = '1';
-              if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
           }
@@ -132,10 +129,8 @@ export default function App() {
         if (viewMode !== 'player') {
           setIsExternalActive(true);
           const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-          if (videoEl) {
+          if (videoEl && !mirrorAudioEnabled) {
             try {
-              videoEl.dataset.intentionalPause = '1';
-              if (!videoEl.paused) videoEl.pause();
               videoEl.muted = true;
             } catch {}
           }
@@ -204,11 +199,9 @@ export default function App() {
       syncChannel.registerPopoutWindow(res.win);
     }
 
-    // 2. Pause and mute embedded preview video AFTER opening new tab so volume only plays from the tab where video is playing
-    if (videoEl) {
+    // 2. Keep Management preview playing in sync, muted by default to avoid double-audio echo
+    if (videoEl && !mirrorAudioEnabled) {
       try {
-        videoEl.dataset.intentionalPause = '1';
-        videoEl.pause();
         videoEl.muted = true;
       } catch {}
     }
@@ -262,8 +255,40 @@ export default function App() {
             {/* Video Player Column (Visible in Split mode) */}
             {viewMode === 'split' && (
               <div className="lg:col-span-5 xl:col-span-5 h-[340px] sm:h-[420px] lg:h-[calc(100vh-5.5rem)] sticky top-0 bg-black p-3 sm:p-4 flex flex-col z-20 order-1 lg:order-2 border-b lg:border-b-0 border-neutral-800">
-                <div className="flex items-center justify-end pb-2 text-xs text-neutral-400">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between pb-2 text-xs text-neutral-400 gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-neutral-200 truncate">Management Preview</span>
+                    {isExternalActive && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-semibold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        Synced with Player Window
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isExternalActive && (
+                      <button
+                        id="split-mirror-audio-btn"
+                        onClick={() => {
+                          setMirrorAudioEnabled((prev) => {
+                            const next = !prev;
+                            const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
+                            if (videoEl) {
+                              videoEl.muted = !next;
+                            }
+                            return next;
+                          });
+                        }}
+                        className={`px-2 py-1 rounded-md border text-[11px] font-semibold transition cursor-pointer ${
+                          mirrorAudioEnabled
+                            ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                            : 'border-neutral-700 text-neutral-400 hover:text-white'
+                        }`}
+                        title="Toggle audio in this Management preview while Player Window is open"
+                      >
+                        {mirrorAudioEnabled ? 'Preview Sound: On' : 'Preview Muted'}
+                      </button>
+                    )}
                     <a
                       id="split-pop-out-btn"
                       href={getPopoutUrl(activeTrackId || undefined)}
@@ -291,25 +316,23 @@ export default function App() {
                           (window as any).__PWA_ACTIVE_TRACK_ID__ = tid;
                           (window as any).__PWA_ACTIVE_TRACK_TIME__ = cur || 0;
                         }
-                        if (videoEl) {
+                        if (videoEl && !mirrorAudioEnabled) {
                           try {
-                            videoEl.dataset.intentionalPause = '1';
-                            videoEl.pause();
                             videoEl.muted = true;
                           } catch {}
                         }
                         setIsExternalActive(true);
                       }}
                       className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 text-xs"
-                      title="Open dedicated video player in a new browser tab"
+                      title="Open dedicated Cast-ready Player Window in a new tab"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Open in New Tab</span>
+                      <span>Player Window</span>
                     </a>
                     <button
                       onClick={() => setViewMode('controller')}
                       className="text-neutral-400 hover:text-white font-medium transition cursor-pointer px-2 py-1"
-                      title="Hide player preview"
+                      title="Hide preview in Management Window"
                     >
                       Hide
                     </button>
@@ -319,6 +342,8 @@ export default function App() {
                   <PlayerView
                     embedded={true}
                     isExternalActive={isExternalActive}
+                    mirrorPlayback={true}
+                    mirrorAudioEnabled={mirrorAudioEnabled}
                     onOpenPopout={() => handleOpenPopout()}
                     onBringBack={() => {
                       setIsExternalActive(false);
