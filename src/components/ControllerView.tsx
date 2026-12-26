@@ -203,6 +203,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const [pendingDiskRenames, setPendingDiskRenames] = useState<PendingDiskRename[]>(() => getPendingDiskRenames());
   const [committingDiskRenames, setCommittingDiskRenames] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'name' | 'playCount' | 'recent' | 'duration'>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const handleSortColumn = (col: 'name' | 'playCount' | 'recent' | 'duration') => {
+    if (sortBy === col) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir(col === 'name' ? 'asc' : 'desc');
+    }
+  };
   const [overlaySearchQuery, setOverlaySearchQuery] = useState<string>('');
   const [overlayTab, setOverlayTab] = useState<'videos' | 'folders'>('videos');
   const [expandedFolderPaths, setExpandedFolderPaths] = useState<Set<string>>(new Set());
@@ -2264,22 +2274,25 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       );
     }
     return [...list].sort((a, b) => {
+      const dir = sortDir === 'asc' ? 1 : -1;
       if (sortBy === 'playCount') {
-        const diff = (b.playCount || 0) - (a.playCount || 0);
+        const diff = ((a.playCount || 0) - (b.playCount || 0)) * dir;
         if (diff !== 0) return diff;
         return a.name.localeCompare(b.name);
       }
       if (sortBy === 'recent') {
-        const diff = (b.lastPlayedAt || 0) - (a.lastPlayedAt || 0);
+        const diff = ((a.lastPlayedAt || 0) - (b.lastPlayedAt || 0)) * dir;
         if (diff !== 0) return diff;
         return a.name.localeCompare(b.name);
       }
       if (sortBy === 'duration') {
-        return (b.duration || 0) - (a.duration || 0);
+        const diff = ((a.duration || 0) - (b.duration || 0)) * dir;
+        if (diff !== 0) return diff;
+        return a.name.localeCompare(b.name);
       }
-      return a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name) * dir;
     });
-  }, [mediaFiles, searchQuery, sortBy]);
+  }, [mediaFiles, searchQuery, sortBy, sortDir]);
 
   // Derived folder groups from mediaFiles relative paths
   const folderGroups = useMemo(() => {
@@ -2688,7 +2701,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
         {/* TAB 1: LIBRARY VIEW */}
         {activeTab === 'catalog' && (
           <section id="master-catalog-section" className="space-y-3">
-            {/* Compact inline search, sort, and Queue All */}
+            {/* Compact inline search and Queue All */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
@@ -2708,19 +2721,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   </button>
                 )}
               </div>
-
-              <select
-                id="catalog-sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-2 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-sm font-medium text-neutral-700 dark:text-neutral-300 outline-none cursor-pointer"
-                aria-label="Sort videos"
-              >
-                <option value="name">A–Z</option>
-                <option value="playCount">Most Played</option>
-                <option value="recent">Recent</option>
-                <option value="duration">Duration</option>
-              </select>
 
               {mediaFiles.length > 0 && (
                 <button
@@ -2797,7 +2797,55 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-neutral-200/70 dark:divide-neutral-900">
+              <div>
+                {/* Clickable Column Sort Headers */}
+                <div className="flex items-center justify-between gap-3 pb-2 px-2.5 -mx-2.5 border-b border-neutral-200/80 dark:border-neutral-900 text-xs font-medium text-neutral-500 select-none">
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <button
+                      onClick={() => handleSortColumn('name')}
+                      className={`inline-flex items-center gap-1 transition cursor-pointer ${
+                        sortBy === 'name' ? 'text-neutral-900 dark:text-white font-semibold' : 'hover:text-neutral-800 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      <span>Title</span>
+                      {sortBy === 'name' && (sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />)}
+                    </button>
+                    <button
+                      onClick={() => handleSortColumn('recent')}
+                      className={`inline-flex items-center gap-1 transition cursor-pointer ${
+                        sortBy === 'recent' ? 'text-neutral-900 dark:text-white font-semibold' : 'hover:text-neutral-800 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      <span>Recent</span>
+                      {sortBy === 'recent' && (sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />)}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      onClick={() => handleSortColumn('playCount')}
+                      className={`hidden sm:inline-flex items-center justify-end gap-0.5 w-12 transition cursor-pointer ${
+                        sortBy === 'playCount' ? 'text-neutral-900 dark:text-white font-semibold' : 'hover:text-neutral-800 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      <span>Plays</span>
+                      {sortBy === 'playCount' && (sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />)}
+                    </button>
+                    <button
+                      onClick={() => handleSortColumn('duration')}
+                      className={`inline-flex items-center justify-end gap-0.5 w-14 transition cursor-pointer ${
+                        sortBy === 'duration' ? 'text-neutral-900 dark:text-white font-semibold' : 'hover:text-neutral-800 dark:hover:text-neutral-200'
+                      }`}
+                    >
+                      <span>Time</span>
+                      {sortBy === 'duration' && (sortDir === 'asc' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />)}
+                    </button>
+                    {/* Spacer aligning with the 3 action buttons */}
+                    <div className="w-[96px]" aria-hidden="true" />
+                  </div>
+                </div>
+
+                <div className="divide-y divide-neutral-200/70 dark:divide-neutral-900">
                 {filteredFiles.map((file) => {
                   const isThisActive = activeTrackId === file.id;
                   const inQueue = queue.includes(file.id);
@@ -2878,25 +2926,20 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                         )}
                       </div>
 
-                      {/* Right: Compact play count (only when > 0), duration, + Queue, + Playlist, Play */}
+                      {/* Right: Bare play count number (blank when 0), duration, + Queue, + Playlist, Play */}
                       <div className="flex items-center gap-3 shrink-0">
-                        {plays > 0 && (
-                          <span
-                            id={`play-count-badge-${file.id}`}
-                            className="hidden sm:inline text-sm tabular-nums text-neutral-500 dark:text-neutral-400"
-                            title={`Played ${plays} ${plays === 1 ? 'time' : 'times'}`}
-                          >
-                            {plays}×
-                          </span>
-                        )}
+                        <span
+                          id={`play-count-badge-${file.id}`}
+                          className="hidden sm:inline-block w-12 text-right text-sm tabular-nums text-neutral-500 dark:text-neutral-400"
+                        >
+                          {plays > 0 ? plays : ''}
+                        </span>
 
-                        {file.duration && file.duration > 0 ? (
-                          <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 min-w-[3.25rem] text-right">
-                            {formatTime(file.duration)}
-                          </span>
-                        ) : null}
+                        <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 w-14 text-right">
+                          {file.duration && file.duration > 0 ? formatTime(file.duration) : ''}
+                        </span>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-end gap-1 w-[96px]">
                           <button
                             onClick={() => handleAddToQueue(file.id, false, false)}
                             className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
@@ -2930,6 +2973,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     </div>
                   );
                 })}
+                </div>
               </div>
             )}
           </section>
