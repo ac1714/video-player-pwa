@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
-import { ExternalLink, Sliders, X, Copy, Check } from 'lucide-react';
+import { ExternalLink, X, Volume2, VolumeX } from 'lucide-react';
 import { ControllerView } from './components/ControllerView';
 import { PlayerView } from './components/PlayerView';
 import { ThemeProvider } from './lib/theme';
@@ -252,92 +252,85 @@ export default function App() {
               />
             </div>
 
-            {/* Video Player Column (Visible in Split mode) */}
+            {/* Video Player Column (Frameless pure-black preview with hover-only corner controls) */}
             {viewMode === 'split' && (
-              <div className="lg:col-span-5 xl:col-span-5 h-[340px] sm:h-[420px] lg:h-[calc(100vh-5.5rem)] sticky top-0 bg-black p-3 sm:p-4 flex flex-col z-20 order-1 lg:order-2 border-b lg:border-b-0 border-neutral-800">
-                <div className="flex items-center justify-between pb-2 text-xs text-neutral-400 gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-semibold text-neutral-200 truncate">Management Preview</span>
-                    {isExternalActive && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-semibold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        Synced with Player Window
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isExternalActive && (
-                      <button
-                        id="split-mirror-audio-btn"
-                        onClick={() => {
-                          setMirrorAudioEnabled((prev) => {
-                            const next = !prev;
-                            const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
-                            if (videoEl) {
-                              videoEl.muted = !next;
-                            }
-                            return next;
-                          });
-                        }}
-                        className={`px-2 py-1 rounded-md border text-[11px] font-semibold transition cursor-pointer ${
-                          mirrorAudioEnabled
-                            ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                            : 'border-neutral-700 text-neutral-400 hover:text-white'
-                        }`}
-                        title="Toggle audio in this Management preview while Player Window is open"
-                      >
-                        {mirrorAudioEnabled ? 'Preview Sound: On' : 'Preview Muted'}
-                      </button>
-                    )}
-                    <a
-                      id="split-pop-out-btn"
-                      href={getPopoutUrl(activeTrackId || undefined)}
-                      target="_blank"
-                      rel="opener"
-                      onMouseEnter={(e) => {
-                        const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
-                        const cur = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : undefined;
-                        const tid = activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId;
-                        e.currentTarget.href = getPopoutUrl(tid, cur);
-                      }}
-                      onMouseDown={(e) => {
-                        const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
-                        const cur = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : undefined;
-                        const tid = activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId;
-                        e.currentTarget.href = getPopoutUrl(tid, cur);
-                      }}
-                      onClick={(e) => {
-                        const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
-                        const cur = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : undefined;
-                        const tid = activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId;
-                        e.currentTarget.href = getPopoutUrl(tid, cur);
-                        if (tid) {
-                          saveActivePlaybackState({ trackId: tid, isPlaying: true, lastTime: cur, currentTime: cur });
-                          (window as any).__PWA_ACTIVE_TRACK_ID__ = tid;
-                          (window as any).__PWA_ACTIVE_TRACK_TIME__ = cur || 0;
-                        }
-                        if (videoEl && !mirrorAudioEnabled) {
-                          try {
-                            videoEl.muted = true;
-                          } catch {}
-                        }
-                        setIsExternalActive(true);
-                      }}
-                      className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 text-xs"
-                      title="Open dedicated Cast-ready Player Window in a new tab"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Player Window</span>
-                    </a>
+              <div className="group lg:col-span-5 xl:col-span-5 h-[280px] sm:h-[360px] lg:h-[calc(100vh-4.75rem)] sticky top-0 bg-black flex flex-col z-20 order-1 lg:order-2">
+                {/* Hover-only floating icon controls */}
+                <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+                  {isExternalActive && (
                     <button
-                      onClick={() => setViewMode('controller')}
-                      className="text-neutral-400 hover:text-white font-medium transition cursor-pointer px-2 py-1"
-                      title="Hide preview in Management Window"
+                      id="split-mirror-audio-btn"
+                      onClick={() => {
+                        setMirrorAudioEnabled((prev) => {
+                          const next = !prev;
+                          const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
+                          if (videoEl) {
+                            videoEl.muted = !next;
+                          }
+                          return next;
+                        });
+                      }}
+                      className={`p-2 rounded-full backdrop-blur-md transition cursor-pointer ${
+                        mirrorAudioEnabled
+                          ? 'bg-amber-500 text-black'
+                          : 'bg-black/70 text-white/80 hover:text-white hover:bg-black/90'
+                      }`}
+                      title={mirrorAudioEnabled ? 'Mute preview' : 'Unmute preview'}
+                      aria-label={mirrorAudioEnabled ? 'Mute preview' : 'Unmute preview'}
                     >
-                      Hide
+                      {mirrorAudioEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
                     </button>
-                  </div>
+                  )}
+                  <a
+                    id="split-pop-out-btn"
+                    href={getPopoutUrl(activeTrackId || undefined)}
+                    target="_blank"
+                    rel="opener"
+                    onMouseEnter={(e) => {
+                      const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
+                      const cur = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : undefined;
+                      const tid = activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId;
+                      e.currentTarget.href = getPopoutUrl(tid, cur);
+                    }}
+                    onMouseDown={(e) => {
+                      const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
+                      const cur = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : undefined;
+                      const tid = activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId;
+                      e.currentTarget.href = getPopoutUrl(tid, cur);
+                    }}
+                    onClick={(e) => {
+                      const videoEl = document.getElementById('pwa-main-video-element') as HTMLVideoElement | null;
+                      const cur = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : undefined;
+                      const tid = activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId;
+                      e.currentTarget.href = getPopoutUrl(tid, cur);
+                      if (tid) {
+                        saveActivePlaybackState({ trackId: tid, isPlaying: true, lastTime: cur, currentTime: cur });
+                        (window as any).__PWA_ACTIVE_TRACK_ID__ = tid;
+                        (window as any).__PWA_ACTIVE_TRACK_TIME__ = cur || 0;
+                      }
+                      if (videoEl && !mirrorAudioEnabled) {
+                        try {
+                          videoEl.muted = true;
+                        } catch {}
+                      }
+                      setIsExternalActive(true);
+                    }}
+                    className="p-2 rounded-full bg-black/70 hover:bg-black/90 text-white/80 hover:text-amber-400 backdrop-blur-md transition cursor-pointer"
+                    title="Open Player Window"
+                    aria-label="Open Player Window"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    onClick={() => setViewMode('controller')}
+                    className="p-2 rounded-full bg-black/70 hover:bg-black/90 text-white/80 hover:text-white backdrop-blur-md transition cursor-pointer"
+                    title="Hide preview"
+                    aria-label="Hide preview"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
+
                 <div className="flex-1 min-h-0 relative">
                   <PlayerView
                     embedded={true}

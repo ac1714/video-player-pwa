@@ -2742,7 +2742,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       onPointerDown={handleMouseMove}
       onTouchStart={handleMouseMove}
       className={`w-full h-full bg-black overflow-hidden flex items-center justify-center select-none ${
-        embedded ? 'relative rounded-2xl border border-neutral-800' : 'fixed inset-0 z-40'
+        embedded ? 'relative' : 'fixed inset-0 z-40'
       } ${!embedded && !showHud && isPlaying ? 'cursor-none' : ''}`}
     >
       {/* If embedded and external window active (and mirroring is off), display overlay */}
@@ -3047,7 +3047,8 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
         </div>
       )}
 
-      {/* Floating Minimal HUD Overlay */}
+      {/* Floating Minimal HUD Overlay (Dedicated Player Window only — embedded preview stays completely frameless) */}
+      {!embedded && (
       <div
         className={`absolute inset-0 pointer-events-none flex flex-col justify-between p-4 md:p-6 transition-opacity duration-300 z-20 ${
           showHud || !isPlaying
@@ -3482,6 +3483,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* Playback Queue Overlay (in new tab / standalone player mode) */}
       {!embedded && showQueueOverlay && (

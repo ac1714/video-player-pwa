@@ -197,6 +197,8 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const [inlineEditName, setInlineEditName] = useState<string>('');
   const [inlineSaving, setInlineSaving] = useState<boolean>(false);
   const [openFileMenuId, setOpenFileMenuId] = useState<string | null>(null);
+  const [showAddMenu, setShowAddMenu] = useState<boolean>(false);
+  const [showMoreMenu, setShowMoreMenu] = useState<boolean>(false);
   const [pendingDiskRenames, setPendingDiskRenames] = useState<PendingDiskRename[]>(() => getPendingDiskRenames());
   const [committingDiskRenames, setCommittingDiskRenames] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'name' | 'playCount' | 'recent' | 'duration'>('name');
@@ -300,14 +302,16 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const [showRemoteModal, setShowRemoteModal] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!showPopoutMenu && !openFileMenuId) return;
+    if (!showPopoutMenu && !openFileMenuId && !showAddMenu && !showMoreMenu) return;
     const handleOutside = () => {
       setShowPopoutMenu(false);
       setOpenFileMenuId(null);
+      setShowAddMenu(false);
+      setShowMoreMenu(false);
     };
     window.addEventListener('click', handleOutside);
     return () => window.removeEventListener('click', handleOutside);
-  }, [showPopoutMenu, openFileMenuId]);
+  }, [showPopoutMenu, openFileMenuId, showAddMenu, showMoreMenu]);
 
   const splitFileName = (name: string): { base: string; ext: string } => {
     const dot = name.lastIndexOf('.');
@@ -2410,227 +2414,256 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
         </div>
       )}
 
-      {/* Top Header Navigation */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 md:px-8 py-3 flex items-center justify-between shadow-sm">
-        {/* Left: Title, Experience Badge & Version */}
-        <div className="flex items-center gap-2">
-          <span className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Video Player</span>
-          <span
-            className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 select-none"
-            title="Management Window — organize library, playlists, queue, and preview playback"
-          >
-            Manage
-          </span>
-          <span
-            id="app-version-badge"
-            className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 tracking-wide select-none"
-            title={`Application Version ${APP_VERSION}`}
-          >
-            {APP_VERSION}
-          </span>
-        </div>
+      {/* Hidden JSON playlist import input */}
+      <input
+        ref={playlistImportInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleImportPlaylistsAndQueue(f);
+          e.currentTarget.value = '';
+        }}
+      />
 
-        {/* Right: Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-          {/* Import Folder Button */}
-          <button
-            id="import-folder-btn"
-            onClick={handleIngestFolder}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 active:scale-95 transition cursor-pointer shadow-sm"
-            title="Import folder of video files"
-          >
-            <FolderPlus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Import Folder</span>
-            <span className="sm:hidden">Folder</span>
-          </button>
+      {/* Single Slim Top Bar */}
+      <header className="sticky top-0 z-30 h-13 bg-white/90 dark:bg-black/90 backdrop-blur-md border-b border-neutral-200/80 dark:border-neutral-900 px-4 md:px-6 flex items-center justify-between gap-3">
+        {/* Left: Clean Text Tabs */}
+        <nav className="flex items-center gap-5 h-full" role="tablist">
+          {(
+            [
+              { id: 'catalog', label: 'Library', count: mediaFiles.length },
+              { id: 'playlists', label: 'Playlists', count: playlists.length },
+              { id: 'queue', label: 'Queue', count: queue.length },
+            ] as const
+          ).map(({ id, label, count }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                id={`tab-btn-${id}`}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(id)}
+                className={`relative h-full flex items-center gap-1.5 text-sm font-semibold transition cursor-pointer ${
+                  active
+                    ? 'text-neutral-900 dark:text-white'
+                    : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
+                }`}
+              >
+                <span>{label}</span>
+                {count > 0 && (
+                  <span className="text-[11px] font-medium tabular-nums text-neutral-400 dark:text-neutral-500">
+                    {count}
+                  </span>
+                )}
+                {active && (
+                  <span className="absolute bottom-0 inset-x-0 h-0.5 bg-neutral-900 dark:bg-white rounded-full" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-          {/* Import Files Button */}
-          <button
-            id="import-files-btn"
-            onClick={handleIngestFiles}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 active:scale-95 transition cursor-pointer"
-            title="Import individual video files"
-          >
-            <FilePlus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Import Files</span>
-            <span className="sm:hidden">Files</span>
-          </button>
-
-          {/* Storage & Cache Management Button */}
-          <button
-            id="storage-utility-btn"
-            onClick={() => {
-              loadStorageStats();
-              setShowStorageModal(true);
-            }}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-xs font-semibold text-neutral-700 dark:text-neutral-300 active:scale-95 transition cursor-pointer"
-            title="Manage Storage and Video Cache"
-          >
-            <HardDrive className="w-3.5 h-3.5 text-neutral-500" />
-            <span className="hidden md:inline">Storage</span>
-          </button>
-
-          {/* Reauthorize Access Button (when permission needs elevation) */}
+        {/* Right: Minimal Icon Controls (+ Add, Remote, Overflow Menu) */}
+        <div className="flex items-center gap-1">
           {needsDirectoryReauth && (
             <button
               id="header-reauthorize-btn"
               onClick={handleReauthorizeFolder}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition cursor-pointer shadow-sm animate-pulse"
-              title="Select folder to reconnect disk access to all catalog videos without re-uploading"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-semibold transition cursor-pointer mr-1"
+              title="Re-link local folder access"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Re-link</span>
             </button>
           )}
 
-          {/* Theme Toggle (Right side of header) */}
-          <ThemeToggle />
+          {/* + Add Menu */}
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            <button
+              id="header-add-menu-btn"
+              onClick={() => {
+                setShowAddMenu((v) => !v);
+                setShowMoreMenu(false);
+              }}
+              className="p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 transition cursor-pointer"
+              title="Add videos or playlist"
+              aria-label="Add"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            {showAddMenu && (
+              <div className="absolute right-0 top-10 z-50 w-44 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
+                <button
+                  id="import-folder-btn"
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    handleIngestFolder();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <FolderPlus className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Import Folder</span>
+                </button>
+                <button
+                  id="import-files-btn"
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    handleIngestFiles();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <FilePlus className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Import Files</span>
+                </button>
+                <button
+                  id="create-playlist-header-btn"
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    setShowCreateModal(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <FolderHeart className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>New Playlist</span>
+                </button>
+              </div>
+            )}
+          </div>
 
-          {/* Phone Remote pairing */}
+          {/* Remote Control Pairing */}
           <button
             id="phone-remote-btn"
             onClick={() => setShowRemoteModal(true)}
-            className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold transition cursor-pointer active:scale-95 shadow-sm"
+            className="relative p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 transition cursor-pointer flex items-center gap-1"
             title={
               remoteHostStatus.connectedDevices.length > 0
-                ? `Phone remote connected: ${remoteHostStatus.connectedDevices.join(', ')}`
-                : 'Control playback from your phone'
+                ? `Remote connected: ${remoteHostStatus.connectedDevices.join(', ')}`
+                : 'Phone Remote'
             }
+            aria-label="Phone Remote"
           >
-            <Smartphone className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Remote</span>
+            <Smartphone className="w-4 h-4" />
             <RemoteStatusDot status={remoteHostStatus} />
           </button>
 
-          {/* Pop Out to New Tab Link */}
-          <a
-            id="open-player-window-btn"
-            href={getPopoutUrl(
-              activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined),
-              currentTimeRef.current || currentTime
-            )}
-            target="_blank"
-            rel="opener"
-            onMouseEnter={(e) => {
-              const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-              const cur = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                ? videoEl.currentTime
-                : (currentTimeRef.current || currentTime || 0);
-              const tid = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-              e.currentTarget.href = getPopoutUrl(tid, cur);
-            }}
-            onMouseDown={(e) => {
-              const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-              const cur = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                ? videoEl.currentTime
-                : (currentTimeRef.current || currentTime || 0);
-              const tid = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-              e.currentTarget.href = getPopoutUrl(tid, cur);
-            }}
-            onClick={(e) => {
-              e.preventDefault();
-              const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-              const targetTime = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                ? videoEl.currentTime
-                : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
-              const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-
-              if (onOpenPlayerInNewTab) {
-                onOpenPlayerInNewTab(targetId, targetTime);
-              } else {
-                handleOpenPopoutWindow(targetId);
-              }
-
-              setStatusNotice('Opening Player Window (playing in both windows)...');
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-semibold transition cursor-pointer shadow-sm active:scale-95"
-            title="Open dedicated Video Player in a new browser tab"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>Open in New Tab</span>
-          </a>
-
-          {/* Player Preview toggle */}
-          {onToggleSplitMode && (
+          {/* Overflow Menu */}
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
             <button
-              id="split-screen-toggle-btn"
-              onClick={onToggleSplitMode}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
-                isSplitMode
-                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-black border-transparent'
-                  : 'bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300'
-              }`}
-              title={isSplitMode ? 'Hide Player Preview' : 'Show Player Preview'}
+              id="header-more-menu-btn"
+              onClick={() => {
+                setShowMoreMenu((v) => !v);
+                setShowAddMenu(false);
+              }}
+              className="p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 transition cursor-pointer"
+              title="More"
+              aria-label="More options"
             >
-              <Sliders className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isSplitMode ? 'Hide Preview' : 'Show Preview'}</span>
+              <MoreVertical className="w-4 h-4" />
             </button>
-          )}
-
-          <PWAInstallButton />
+            {showMoreMenu && (
+              <div className="absolute right-0 top-10 z-50 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
+                {onToggleSplitMode && (
+                  <button
+                    id="split-screen-toggle-btn"
+                    onClick={() => {
+                      setShowMoreMenu(false);
+                      onToggleSplitMode();
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-neutral-400" />
+                    <span>{isSplitMode ? 'Hide Video Preview' : 'Show Video Preview'}</span>
+                  </button>
+                )}
+                <button
+                  id="open-player-window-btn"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
+                    const targetTime = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
+                      ? videoEl.currentTime
+                      : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
+                    const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
+                    if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(targetId, targetTime);
+                    else handleOpenPopoutWindow(targetId);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Open Player Window</span>
+                </button>
+                <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+                <button
+                  id="export-playlists-btn"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleExportPlaylistsAndQueue();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Export Playlists</span>
+                </button>
+                <button
+                  id="import-playlists-btn"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    playlistImportInputRef.current?.click();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Import Playlists</span>
+                </button>
+                <button
+                  id="storage-utility-btn"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    loadStorageStats();
+                    setShowStorageModal(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
+                >
+                  <HardDrive className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>Storage &amp; Cache</span>
+                </button>
+                <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
+                <div className="flex items-center justify-between px-2.5 py-1.5 text-neutral-500">
+                  <span>Theme</span>
+                  <ThemeToggle />
+                </div>
+                <div className="px-2.5 py-1 flex items-center justify-between text-[11px] text-neutral-400">
+                  <PWAInstallButton />
+                  <span id="app-version-badge" className="font-mono ml-auto">{APP_VERSION}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </header>
-
-      {/* Mobile Remote Switch Banner */}
-      <div className="md:hidden bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/5 border-b border-amber-500/30 px-3.5 py-2 flex items-center justify-between gap-2.5 z-20">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-black shrink-0 shadow-sm">
-            <Smartphone className="w-3.5 h-3.5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">Phone Remote Control</p>
-            <p className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">Control playback on your TV or computer</p>
-          </div>
-        </div>
-        <button
-          id="mobile-banner-open-remote-btn"
-          onClick={() => {
-            setDeviceRole('remote');
-            const u = new URL(window.location.href);
-            u.searchParams.set('view', 'remote');
-            window.location.href = u.toString();
-          }}
-          className="shrink-0 px-3 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 active:scale-95 text-black font-bold text-xs shadow transition cursor-pointer"
-        >
-          Open Remote
-        </button>
-      </div>
 
       {/* Popout Blocked Fallback Banner */}
       {popoutBlockedUrl && (
         <div
           id="popout-blocked-banner"
-          className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-3 text-amber-900 dark:text-amber-200 z-30"
+          className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 text-amber-900 dark:text-amber-200 z-30"
         >
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-amber-600 dark:text-amber-400">Pop-Out Window Blocked by Browser?</span>
-            <span className="text-neutral-700 dark:text-neutral-300">Click below to open the dedicated player directly in a new window or tab.</span>
-          </div>
+          <span>Pop-out blocked by browser.</span>
           <div className="flex items-center gap-2">
             <a
               href={popoutBlockedUrl}
               target="_blank"
               rel="opener"
               onClick={() => setPopoutBlockedUrl(null)}
-              className="px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold transition shadow-sm inline-flex items-center gap-1.5"
+              className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Open Player Window</span>
+              Open Player
             </a>
-            <button
-              onClick={() => {
-                navigator.clipboard?.writeText(popoutBlockedUrl);
-                setStatusNotice('Player URL copied to clipboard');
-              }}
-              className="px-2.5 py-1 rounded-md bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 transition cursor-pointer"
-            >
-              Copy Link
-            </button>
-            <button
-              onClick={() => setPopoutBlockedUrl(null)}
-              className="p-1 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-            >
-              <X className="w-4 h-4" />
+            <button onClick={() => setPopoutBlockedUrl(null)} className="p-1 text-neutral-500 hover:text-white cursor-pointer">
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -2640,268 +2673,128 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       {statusNotice && (
         <div
           id="controller-status-toast"
-          className="fixed top-16 right-4 z-50 flex items-center gap-2 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 px-3.5 py-2 text-xs font-medium text-neutral-800 dark:text-neutral-200 shadow-xl"
+          className="fixed top-16 right-4 z-50 flex items-center gap-2 rounded-lg bg-neutral-900 dark:bg-neutral-800 text-white px-3 py-1.5 text-xs font-medium shadow-xl"
         >
-          <Info className="w-4 h-4 text-neutral-500 shrink-0" />
           <span>{statusNotice}</span>
         </div>
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 space-y-6">
+      <main className="flex-1 w-full px-4 md:px-6 py-4 space-y-4">
 
-        {/* Browser Permission Re-Authorization Banner */}
-        {needsDirectoryReauth && (
-          <section
-            id="reauthorize-banner"
-            className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs shadow-sm"
-          >
-            <div className="flex items-start sm:items-center gap-2.5">
-              <Lock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
-              <div>
-                <span className="font-bold text-sm">Media Access Requires Re-authorization:</span>{' '}
-                <p className="mt-0.5 text-neutral-700 dark:text-neutral-300">
-                  {reauthDirectoryName ? `Folder "${reauthDirectoryName}" needs ` : 'Your media files need '}
-                  browser permission renewal. Your catalog and playlists are safe — select your folder or file to restore instant playback without re-importing.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto flex-wrap">
-              <button
-                id="reauthorize-banner-confirm-btn"
-                onClick={handleReauthorizeFolder}
-                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs transition cursor-pointer shadow-md active:scale-95 flex items-center gap-1.5"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                <span>Select Folder</span>
-              </button>
-              <button
-                id="reauthorize-banner-files-btn"
-                onClick={handleReauthorizeFiles}
-                className="px-3.5 py-2 rounded-lg bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-semibold text-xs transition cursor-pointer border border-neutral-300 dark:border-neutral-700 flex items-center gap-1.5"
-              >
-                <Film className="w-3.5 h-3.5" />
-                <span>Select File(s)</span>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* Segmented Navigation Tabs: Catalog, Playlists, Queue */}
-        <div className="flex items-center justify-between flex-wrap gap-3 pb-2 border-b border-neutral-200 dark:border-neutral-800">
-          <div className="flex items-center gap-1.5 p-1 bg-neutral-200/80 dark:bg-neutral-900 rounded-xl border border-neutral-300/80 dark:border-neutral-800">
-            <button
-              id="tab-btn-catalog"
-              onClick={() => setActiveTab('catalog')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'catalog'
-                  ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
-              }`}
-            >
-              <Film className="w-3.5 h-3.5" />
-              <span>Catalog</span>
-              <span className="text-[11px] font-sans font-medium tabular-nums opacity-75">({mediaFiles.length})</span>
-            </button>
-
-            <button
-              id="tab-btn-playlists"
-              onClick={() => setActiveTab('playlists')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'playlists'
-                  ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
-              }`}
-            >
-              <FolderHeart className="w-3.5 h-3.5" />
-              <span>Playlists</span>
-              <span className="text-[11px] font-sans font-medium tabular-nums opacity-75">({playlists.length})</span>
-            </button>
-
-            <button
-              id="tab-btn-queue"
-              onClick={() => setActiveTab('queue')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeTab === 'queue'
-                  ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white shadow-xs'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
-              }`}
-            >
-              <ListOrdered className="w-3.5 h-3.5" />
-              <span>Queue</span>
-              <span className="text-[11px] font-sans font-medium tabular-nums opacity-75">({queue.length})</span>
-              {playerState === 'playing' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              )}
-            </button>
-          </div>
-
-          {/* Quick Tab Header Actions */}
-          <div className="flex items-center gap-2">
-            {activeTab === 'queue' && (
-              <>
-                <button
-                  id="queue-clear-btn"
-                  onClick={handleClearQueue}
-                  disabled={queue.length === 0}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-rose-500 dark:hover:text-rose-400 transition cursor-pointer disabled:opacity-40"
-                  title="Clear all tracks from queue"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear Queue</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab('catalog')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Videos</span>
-                </button>
-              </>
-            )}
-
-            {activeTab === 'playlists' && (
-              <button
-                id="create-playlist-header-btn"
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Playlist</span>
-              </button>
-            )}
-
-            {activeTab === 'catalog' && (
-              <button
-                onClick={handleAddAllToQueue}
-                disabled={mediaFiles.length === 0}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition cursor-pointer disabled:opacity-40"
-                title="Add all videos to playback queue"
-              >
-                <ListPlus className="w-3.5 h-3.5" />
-                <span>Queue All ({mediaFiles.length})</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* TAB 1: CATALOG VIEW */}
+        {/* TAB 1: LIBRARY VIEW */}
         {activeTab === 'catalog' && (
-          <section id="master-catalog-section" className="rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-neutral-200 dark:border-neutral-800">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-                  Media Catalog
-                </span>
-                <span className="text-xs font-sans font-medium tabular-nums text-neutral-400">
-                  ({filteredFiles.length} {filteredFiles.length === 1 ? 'video' : 'videos'})
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* Sort selector */}
-                <div className="flex items-center gap-1 text-xs">
-                  <span className="text-neutral-400 text-[11px] font-medium hidden sm:inline">Sort:</span>
-                  <select
-                    id="catalog-sort-select"
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as any)}
-                    className="px-2.5 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 outline-none cursor-pointer"
+          <section id="master-catalog-section" className="space-y-3">
+            {/* Compact inline search, sort, and Queue All */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search…"
+                  className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-xs text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-700"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
                   >
-                    <option value="name">Name (A-Z)</option>
-                    <option value="playCount">Most Played</option>
-                    <option value="recent">Recently Played</option>
-                    <option value="duration">Duration</option>
-                  </select>
-                </div>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
 
-                <div className="relative min-w-[200px]">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-neutral-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search catalog..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-900 dark:text-neutral-100 outline-none focus:ring-1 focus:ring-neutral-400"
-                  />
+              <select
+                id="catalog-sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="px-2.5 py-1.5 rounded-lg bg-neutral-200/60 dark:bg-neutral-900/90 text-xs font-medium text-neutral-700 dark:text-neutral-300 outline-none cursor-pointer"
+                aria-label="Sort videos"
+              >
+                <option value="name">A–Z</option>
+                <option value="playCount">Most Played</option>
+                <option value="recent">Recent</option>
+                <option value="duration">Duration</option>
+              </select>
+
+              {mediaFiles.length > 0 && (
+                <button
+                  onClick={handleAddAllToQueue}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer shrink-0"
+                  title="Queue all videos"
+                >
+                  Queue all
+                </button>
+              )}
+            </div>
+
+            {/* Pending Disk Rename Approval Strip */}
+            {pendingDiskRenames.length > 0 && (
+              <div
+                id="pending-disk-renames-banner"
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs"
+              >
+                <span className="text-amber-700 dark:text-amber-300 font-medium">
+                  {pendingDiskRenames.length} rename{pendingDiskRenames.length === 1 ? '' : 's'} not yet saved to disk
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    id="commit-disk-renames-btn"
+                    onClick={() => handleCommitPendingDiskRenames(false)}
+                    disabled={committingDiskRenames}
+                    className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold transition cursor-pointer disabled:opacity-50"
+                  >
+                    {committingDiskRenames ? 'Saving…' : 'Save to Disk'}
+                  </button>
+                  <button
+                    onClick={() => handleCommitPendingDiskRenames(true)}
+                    disabled={committingDiskRenames}
+                    className="px-2 py-1 rounded-md text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 font-medium cursor-pointer"
+                  >
+                    Pick Folder…
+                  </button>
+                  <button
+                    onClick={() => {
+                      clearPendingDiskRenames();
+                      setPendingDiskRenames([]);
+                    }}
+                    className="p-1 text-amber-600/60 hover:text-amber-400 cursor-pointer"
+                    title="Dismiss"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
-            </div>
+            )}
 
             {loading ? (
-              <div className="py-16 text-center text-xs text-neutral-400 font-medium">Loading catalog...</div>
+              <div className="py-16 text-center text-xs text-neutral-400">Loading…</div>
             ) : filteredFiles.length === 0 ? (
-              <div className="py-16 px-4 text-center border border-dashed border-neutral-300 dark:border-neutral-800 rounded-xl">
-                <Film className="w-10 h-10 text-neutral-400 mx-auto mb-3 opacity-60" />
-                <p className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                  {searchQuery ? 'No matching videos found' : 'Your video catalog is empty'}
+              <div className="py-20 text-center space-y-4">
+                <p className="text-sm text-neutral-500">
+                  {searchQuery ? 'No matches' : 'Drop a video folder here or import files'}
                 </p>
-                <p className="text-xs text-neutral-500 mb-5 max-w-sm mx-auto">
-                  Import a local folder, select video files, or drag and drop videos to get started.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    onClick={handleIngestFolder}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-sm"
-                  >
-                    <FolderPlus className="w-3.5 h-3.5" />
-                    <span>Import Folder</span>
-                  </button>
-                  <button
-                    onClick={handleIngestFiles}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 text-xs font-semibold transition cursor-pointer"
-                  >
-                    <FilePlus className="w-3.5 h-3.5" />
-                    <span>Import Files</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-1.5 max-h-[620px] overflow-y-auto pr-1">
-                {/* Pending Disk Rename Approval Banner */}
-                {pendingDiskRenames.length > 0 && (
-                  <div
-                    id="pending-disk-renames-banner"
-                    className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <HardDrive className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="text-amber-800 dark:text-amber-200 font-medium">
-                        {pendingDiskRenames.length} renamed video{pendingDiskRenames.length === 1 ? '' : 's'} waiting to update on disk
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        id="commit-disk-renames-btn"
-                        onClick={() => handleCommitPendingDiskRenames(false)}
-                        disabled={committingDiskRenames}
-                        className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold transition cursor-pointer active:scale-95 disabled:opacity-50"
-                        title="Grant folder write permission and rename local files on disk"
-                      >
-                        {committingDiskRenames ? 'Saving…' : 'Approve & Save to Disk'}
-                      </button>
-                      <button
-                        onClick={() => handleCommitPendingDiskRenames(true)}
-                        disabled={committingDiskRenames}
-                        className="px-2 py-1 rounded-lg border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 font-semibold transition cursor-pointer disabled:opacity-50"
-                        title="Choose the local folder to apply pending renames"
-                      >
-                        Pick Folder…
-                      </button>
-                      <button
-                        onClick={() => {
-                          clearPendingDiskRenames();
-                          setPendingDiskRenames([]);
-                        }}
-                        className="p-1 text-amber-600/70 hover:text-amber-800 dark:hover:text-amber-200 cursor-pointer"
-                        title="Dismiss (keep renames in library only)"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                {!searchQuery && (
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      onClick={handleIngestFolder}
+                      className="px-3.5 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                    >
+                      Import Folder
+                    </button>
+                    <button
+                      onClick={handleIngestFiles}
+                      className="px-3.5 py-2 rounded-lg bg-neutral-200/70 dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                    >
+                      Import Files
+                    </button>
                   </div>
                 )}
-
+              </div>
+            ) : (
+              <div className="divide-y divide-neutral-200/70 dark:divide-neutral-900">
                 {filteredFiles.map((file) => {
                   const isThisActive = activeTrackId === file.id;
                   const inQueue = queue.includes(file.id);
@@ -2913,22 +2806,22 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   return (
                     <div
                       key={file.id}
-                      className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border transition ${
+                      className={`group flex items-center justify-between gap-2.5 py-2.5 px-2 -mx-2 rounded-lg transition ${
                         isThisActive
-                          ? 'bg-neutral-100/90 dark:bg-neutral-900 border-neutral-300 dark:border-neutral-700 shadow-xs'
-                          : 'bg-neutral-50/40 dark:bg-neutral-900/30 border-neutral-200/80 dark:border-neutral-800/80 hover:bg-neutral-100/70 dark:hover:bg-neutral-900/60'
+                          ? 'bg-neutral-200/60 dark:bg-neutral-900/90'
+                          : 'hover:bg-neutral-200/40 dark:hover:bg-neutral-900/50'
                       }`}
                     >
-                      {/* Left: Play button & inline-editable video title + compact metadata */}
+                      {/* Left: Play & inline-editable title */}
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <button
                           onClick={() => handleAddToQueue(file.id, true)}
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition cursor-pointer ${
+                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
                             isThisActive
-                              ? 'bg-neutral-900 dark:bg-white text-white dark:text-black shadow-xs'
-                              : 'bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200'
+                              ? 'bg-amber-500 text-black'
+                              : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
                           }`}
-                          title="Play Now"
+                          title="Play"
                         >
                           <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                         </button>
@@ -2952,28 +2845,24 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                 onBlur={() => commitInlineRename(file)}
                                 disabled={inlineSaving}
                                 autoFocus
-                                className="flex-1 min-w-0 px-2 py-0.5 text-xs sm:text-sm font-semibold rounded-md bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none ring-2 ring-amber-500/20"
+                                className="flex-1 min-w-0 px-2 py-0.5 text-sm font-medium rounded bg-white dark:bg-neutral-950 border border-amber-500 text-neutral-900 dark:text-white outline-none"
                                 aria-label="Rename video"
                               />
-                              {ext && (
-                                <span className="text-[11px] font-mono text-neutral-400 shrink-0 select-none">
-                                  {ext}
-                                </span>
-                              )}
+                              {ext && <span className="text-[11px] font-mono text-neutral-400 shrink-0">{ext}</span>}
                               <button
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => commitInlineRename(file)}
                                 disabled={inlineSaving}
-                                className="p-1 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 cursor-pointer"
-                                title="Save rename (Enter)"
+                                className="p-1 text-emerald-500 hover:text-emerald-400 cursor-pointer"
+                                title="Save"
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={cancelInlineRename}
-                                className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
-                                title="Cancel (Esc)"
+                                className="p-1 text-neutral-400 hover:text-neutral-200 cursor-pointer"
+                                title="Cancel"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -2982,67 +2871,44 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 onClick={() => startInlineRename(file)}
-                                className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate cursor-text rounded px-1 -mx-1 hover:bg-neutral-200/70 dark:hover:bg-neutral-800/80 transition"
-                                title="Click to rename inline (updates local file on disk)"
+                                className={`text-sm truncate cursor-text rounded px-1 -mx-1 hover:bg-neutral-200/70 dark:hover:bg-neutral-800/80 transition ${
+                                  isThisActive ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-medium text-neutral-900 dark:text-neutral-100'
+                                }`}
+                                title="Click to rename"
                               >
                                 {file.name}
                               </span>
-                              <Edit2
-                                onClick={() => startInlineRename(file)}
-                                className="w-3 h-3 text-neutral-400 opacity-0 group-hover:opacity-70 hover:!opacity-100 shrink-0 cursor-pointer transition-opacity"
-                              />
                               {isPendingDisk && (
-                                <span
-                                  className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-                                  title="Renamed in library — click 'Approve & Save to Disk' above to update local file"
-                                >
-                                  Pending disk
-                                </span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" title="Pending disk rename" />
                               )}
                             </div>
                           )}
 
-                          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 font-sans font-medium tabular-nums mt-0.5">
-                            {file.duration && file.duration > 0 ? (
+                          <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 tabular-nums mt-0.5">
+                            {file.duration && file.duration > 0 ? <span>{formatTime(file.duration)}</span> : null}
+                            {file.duration && file.duration > 0 ? <span>·</span> : null}
+                            <span>{(file.size / (1024 * 1024)).toFixed(0)} MB</span>
+                            {(file.playCount || 0) > 0 && (
                               <>
-                                <span className="font-semibold text-neutral-700 dark:text-neutral-300">{formatTime(file.duration)}</span>
-                                <span>•</span>
+                                <span>·</span>
+                                <span>{file.playCount} {file.playCount === 1 ? 'play' : 'plays'}</span>
                               </>
-                            ) : null}
-                            <span>{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
+                            )}
                             {inQueue && (
                               <>
-                                <span>•</span>
-                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Queued</span>
+                                <span>·</span>
+                                <span className="text-emerald-600 dark:text-emerald-400">Queued</span>
                               </>
-                            )}
-                            {file.relativePath && file.relativePath !== file.name && (
-                              <>
-                                <span>•</span>
-                                <span className="truncate max-w-[160px] text-neutral-400" title={file.relativePath}>
-                                  {file.relativePath}
-                                </span>
-                              </>
-                            )}
-                            {(file.playCount || 0) > 0 && (
-                              <span
-                                id={`play-count-badge-${file.id}`}
-                                className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 tabular-nums"
-                                title={`${file.playCount} qualifying plays`}
-                              >
-                                <Play className="w-2 h-2 fill-amber-500 text-amber-500" />
-                                <span>{file.playCount}</span>
-                              </span>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      {/* Right: Minimal inline actions + compact overflow menu */}
-                      <div className="flex items-center gap-1 shrink-0">
+                      {/* Right: Hover-revealed minimal actions */}
+                      <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => handleAddToQueue(file.id, false, false)}
-                          className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition cursor-pointer"
+                          className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
                           title="Add to Queue"
                         >
                           <ListPlus className="w-4 h-4" />
@@ -3050,7 +2916,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
                         <button
                           onClick={() => setFileToAddToPlaylist(file)}
-                          className="p-1.5 rounded-lg text-neutral-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition cursor-pointer"
+                          className="p-1.5 rounded-md text-neutral-400 hover:text-amber-500 transition cursor-pointer"
                           title="Add to Playlist"
                         >
                           <FolderHeart className="w-4 h-4" />
@@ -3059,15 +2925,15 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                         <div className="relative" onClick={(e) => e.stopPropagation()}>
                           <button
                             onClick={() => setOpenFileMenuId(isMenuOpen ? null : file.id)}
-                            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/70 dark:hover:bg-neutral-800 transition cursor-pointer"
-                            title="More actions"
+                            className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
+                            title="More"
                             aria-label="More actions"
                           >
                             <MoreVertical className="w-4 h-4" />
                           </button>
 
                           {isMenuOpen && (
-                            <div className="absolute right-0 top-9 z-40 w-48 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
+                            <div className="absolute right-0 top-8 z-40 w-44 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1 text-xs">
                               <button
                                 onClick={() => {
                                   handleAddToQueue(file.id, false, true);
@@ -3091,15 +2957,15 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                 }}
                                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
                               >
-                                <ExternalLink className="w-3.5 h-3.5 text-amber-500" />
-                                <span>Open in Player Window</span>
+                                <ExternalLink className="w-3.5 h-3.5 text-neutral-400" />
+                                <span>Open Player Window</span>
                               </button>
                               <button
                                 onClick={() => startInlineRename(file)}
                                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left cursor-pointer"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-neutral-400" />
-                                <span>Rename Inline</span>
+                                <span>Rename</span>
                               </button>
                               <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
                               <button
@@ -3110,7 +2976,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-left cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>Remove from Library</span>
+                                <span>Remove</span>
                               </button>
                             </div>
                           )}
@@ -3126,43 +2992,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
         {/* TAB 2: PLAYLISTS VIEW */}
         {activeTab === 'playlists' && (
-          <section id="playlists-manager-section" className="space-y-4">
-            <input
-              ref={playlistImportInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleImportPlaylistsAndQueue(f);
-                e.currentTarget.value = '';
-              }}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 px-3.5 py-2.5">
-              <div className="text-xs text-neutral-500">
-                Sync playlists &amp; queue across host devices (matches videos by filename/path)
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  id="export-playlists-btn"
-                  onClick={handleExportPlaylistsAndQueue}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-xs font-semibold text-neutral-700 dark:text-neutral-200 transition cursor-pointer"
-                  title="Export all playlists and current queue as JSON"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export JSON</span>
-                </button>
-                <button
-                  id="import-playlists-btn"
-                  onClick={() => playlistImportInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer"
-                  title="Import playlists and queue JSON exported from another device"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Import JSON</span>
-                </button>
-              </div>
-            </div>
+          <section id="playlists-manager-section" className="space-y-3">
             {playlists.length === 0 ? (
               <div className="rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-12 text-center">
                 <FolderHeart className="w-12 h-12 text-neutral-400 mx-auto mb-3 opacity-60" />
@@ -3436,286 +3266,179 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
         {/* TAB 3: QUEUE VIEW */}
         {activeTab === 'queue' && (
-          <section id="playback-queue-section" className="space-y-4">
-            {/* Now Playing Banner (if active track) */}
-            {activeTrack && (
-              <div className="rounded-xl bg-neutral-900 text-white p-4 shadow-md border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center shrink-0 text-amber-400">
-                    <Film className="w-5 h-5 animate-pulse" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-amber-400">
-                      Now Playing {currentQueueIndex !== -1 ? `• Track ${currentQueueIndex + 1} of ${queue.length}` : ''}
-                    </span>
-                    <h3 className="text-sm sm:text-base font-bold truncate text-white" title={activeTrack.name}>
-                      {activeTrack.name}
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
-                  <span className="text-xs font-sans font-medium tabular-nums text-neutral-400">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </span>
-                  <button
-                    onClick={() => {
-                      if (playerState === 'playing') dispatchPause();
-                      else dispatchPlay();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-white text-black font-semibold text-xs flex items-center gap-1.5 transition hover:bg-neutral-200 cursor-pointer"
-                  >
-                    {playerState === 'playing' ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
-                    <span>{playerState === 'playing' ? 'Pause' : 'Play'}</span>
-                  </button>
-                </div>
+          <section id="playback-queue-section" className="space-y-3">
+            {queueFiles.length > 0 && (
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  onClick={handleShuffleQueue}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>Shuffle</span>
+                </button>
+                <button
+                  id="queue-clear-btn"
+                  onClick={handleClearQueue}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-neutral-500 hover:text-rose-500 hover:bg-neutral-200/60 dark:hover:bg-neutral-900 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
               </div>
             )}
 
-            {/* Queue List Card */}
-            <div className="rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-200 dark:border-neutral-800">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">Active Queue</span>
-                  <span className="text-xs font-sans font-medium tabular-nums text-neutral-400">
-                    ({queueFiles.length} {queueFiles.length === 1 ? 'track' : 'tracks'})
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleClearQueue}
-                    disabled={queue.length === 0}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-rose-500 transition cursor-pointer disabled:opacity-40"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Clear</span>
-                  </button>
-                </div>
+            {queueFiles.length === 0 ? (
+              <div className="py-20 text-center space-y-3">
+                <p className="text-sm text-neutral-500">Queue is empty</p>
+                <button
+                  onClick={() => setActiveTab('catalog')}
+                  className="px-3.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                >
+                  Browse Library
+                </button>
               </div>
+            ) : (
+              <div className="divide-y divide-neutral-200/70 dark:divide-neutral-900">
+                {queueFiles.map((file, idx) => {
+                  const isPlayingThis = activeTrackId === file.id;
+                  const isDragging = draggedQueueIndex === idx;
 
-              {queueFiles.length === 0 ? (
-                <div className="py-16 text-center border border-dashed border-neutral-300 dark:border-neutral-800 rounded-xl">
-                  <ListOrdered className="w-10 h-10 text-neutral-400 mx-auto mb-3 opacity-60" />
-                  <h4 className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
-                    Your playback queue is empty
-                  </h4>
-                  <p className="text-xs text-neutral-500 mb-4 max-w-xs mx-auto">
-                    Add videos from the Catalog or Playlists tab to begin a custom continuous playback sequence.
-                  </p>
-                  <button
-                    onClick={() => setActiveTab('catalog')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold hover:opacity-90 transition cursor-pointer shadow-xs"
-                  >
-                    <Film className="w-3.5 h-3.5" />
-                    <span>Browse Media Catalog</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
-                  {queueFiles.map((file, idx) => {
-                    const isPlayingThis = activeTrackId === file.id;
-                    const isDragging = draggedQueueIndex === idx;
-
-                    return (
-                      <div
-                        key={`queue-item-${file.id}-${idx}`}
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData('text/plain', String(idx));
-                          setDraggedQueueIndex(idx);
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
-                          if (!isNaN(fromIdx)) {
-                            handleReorderQueueDrag(fromIdx, idx);
-                          }
-                          setDraggedQueueIndex(null);
-                        }}
-                        onDragEnd={() => setDraggedQueueIndex(null)}
-                        className={`flex items-center justify-between p-2.5 rounded-xl border transition ${
-                          isDragging
-                            ? 'opacity-40 border-dashed border-amber-500'
-                            : isPlayingThis
-                            ? 'bg-neutral-100 dark:bg-neutral-900 border-neutral-400 dark:border-neutral-600 shadow-xs'
-                            : 'bg-neutral-50/50 dark:bg-neutral-900/30 border-neutral-200 dark:border-neutral-800/80 hover:bg-neutral-100/70 dark:hover:bg-neutral-900/70'
-                        }`}
-                      >
-                        {/* Drag Handle & Number & Track Info */}
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
-                          <button
-                            className="p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-grab active:cursor-grabbing shrink-0"
-                            title="Drag to re-order"
-                          >
-                            <GripVertical className="w-4 h-4" />
-                          </button>
-
-                          <button
+                  return (
+                    <div
+                      key={`queue-item-${file.id}-${idx}`}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', String(idx));
+                        setDraggedQueueIndex(idx);
+                      }}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                        if (!isNaN(fromIdx)) {
+                          handleReorderQueueDrag(fromIdx, idx);
+                        }
+                        setDraggedQueueIndex(null);
+                      }}
+                      onDragEnd={() => setDraggedQueueIndex(null)}
+                      className={`group flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg transition ${
+                        isDragging
+                          ? 'opacity-40'
+                          : isPlayingThis
+                          ? 'bg-neutral-200/60 dark:bg-neutral-900/90'
+                          : 'hover:bg-neutral-200/40 dark:hover:bg-neutral-900/50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
+                        <span className="text-neutral-400 cursor-grab active:cursor-grabbing shrink-0">
+                          <GripVertical className="w-3.5 h-3.5" />
+                        </span>
+                        <button
+                          onClick={() => {
+                            setActivePlaylistIdState(null);
+                            setActivePlaylistId(null);
+                            dispatchLoadTrack(file.id, true);
+                          }}
+                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
+                            isPlayingThis
+                              ? 'bg-amber-500 text-black'
+                              : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                          }`}
+                          title="Play"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p
                             onClick={() => {
                               setActivePlaylistIdState(null);
                               setActivePlaylistId(null);
                               dispatchLoadTrack(file.id, true);
                             }}
-                            className={`w-7 h-7 rounded flex items-center justify-center shrink-0 transition cursor-pointer ${
-                              isPlayingThis
-                                ? 'bg-neutral-900 dark:bg-white text-white dark:text-black'
-                                : 'bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300'
+                            className={`text-sm truncate cursor-pointer ${
+                              isPlayingThis ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-medium text-neutral-900 dark:text-neutral-100'
                             }`}
-                            title="Play this track"
+                            title={file.name}
                           >
-                            <Play className="w-3 h-3 fill-current ml-0.5" />
-                          </button>
-
-                          <div className="min-w-0 flex-1">
-                            <p
-                              onClick={() => {
-                                setActivePlaylistIdState(null);
-                                setActivePlaylistId(null);
-                                dispatchLoadTrack(file.id, true);
-                              }}
-                              className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate cursor-pointer hover:underline"
-                              title={file.name}
-                            >
-                              {file.name}
-                            </p>
-                            <div className="flex items-center gap-2 text-[11px] font-sans font-medium tabular-nums text-neutral-400">
-                              {file.duration && file.duration > 0 ? (
-                                <>
-                                  <span className="font-semibold text-neutral-700 dark:text-neutral-300">
-                                    {formatTime(file.duration)}
-                                  </span>
-                                  <span>•</span>
-                                </>
-                              ) : null}
-                              <span>{(file.size / (1024 * 1024)).toFixed(1)} MB</span>
-                              {isPlayingThis && (
-                                <>
-                                  <span>•</span>
-                                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold uppercase text-[10px]">
-                                    {playerState}
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                            {file.name}
+                          </p>
+                          <div className="flex items-center gap-1.5 text-[11px] tabular-nums text-neutral-500">
+                            {file.duration && file.duration > 0 ? (
+                              <>
+                                <span>{formatTime(file.duration)}</span>
+                                <span>·</span>
+                              </>
+                            ) : null}
+                            <span>{(file.size / (1024 * 1024)).toFixed(0)} MB</span>
                           </div>
                         </div>
-
-                        {/* Re-order & Remove Controls */}
-                        <div className="flex items-center gap-1 shrink-0">
-                          {/* Move to Top of Queue */}
-                          <button
-                            disabled={idx === 0}
-                            onClick={() => handleMoveQueueItemToTop(idx)}
-                            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 disabled:opacity-20 disabled:pointer-events-none transition cursor-pointer"
-                            title="Move to Top of Queue"
-                            aria-label="Move to Top of Queue"
-                          >
-                            <ChevronsUp className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Move Up */}
-                          <button
-                            disabled={idx === 0}
-                            onClick={() => handleMoveQueueItem(idx, 'up')}
-                            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 disabled:opacity-20 cursor-pointer"
-                            title="Move Up in Queue"
-                          >
-                            <ChevronUp className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Move Down */}
-                          <button
-                            disabled={idx === queueFiles.length - 1}
-                            onClick={() => handleMoveQueueItem(idx, 'down')}
-                            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200 dark:hover:bg-neutral-800 disabled:opacity-20 cursor-pointer"
-                            title="Move Down in Queue"
-                          >
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Remove from Queue */}
-                          <button
-                            onClick={() => handleRemoveFromQueue(idx)}
-                            className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer ml-1"
-                            title="Remove from Queue"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+                        <button
+                          disabled={idx === 0}
+                          onClick={() => handleMoveQueueItemToTop(idx)}
+                          className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-20 cursor-pointer"
+                          title="Move to top"
+                        >
+                          <ChevronsUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          disabled={idx === 0}
+                          onClick={() => handleMoveQueueItem(idx, 'up')}
+                          className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-20 cursor-pointer"
+                          title="Move up"
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          disabled={idx === queueFiles.length - 1}
+                          onClick={() => handleMoveQueueItem(idx, 'down')}
+                          className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-20 cursor-pointer"
+                          title="Move down"
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleRemoveFromQueue(idx)}
+                          className="p-1.5 rounded-md text-neutral-400 hover:text-rose-500 cursor-pointer"
+                          title="Remove"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         )}
       </main>
 
-      {/* REMOTE CONTROL BAR (With Loop & Transport Controls) */}
+      {/* Clean Bottom Playback Bar */}
       <footer
         id="remote-control-bar"
-        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-black/95 backdrop-blur-xl border-t border-neutral-200 dark:border-neutral-800 px-4 md:px-8 py-3 shadow-2xl"
+        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-black/95 backdrop-blur-xl border-t border-neutral-200/80 dark:border-neutral-900 px-4 md:px-6 py-2.5"
       >
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-2.5">
           {/* Active Track */}
-          <div className="flex items-center gap-3 min-w-0 w-full md:w-1/3">
-            <div className="w-9 h-9 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex items-center justify-center shrink-0">
-              <Film className="w-4 h-4 text-neutral-500" />
-            </div>
+          <div className="flex items-center gap-2.5 min-w-0 w-full md:w-1/4">
             <div className="min-w-0 flex-1">
-              <p className="text-xs sm:text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 truncate" title={activeTrack ? activeTrack.name : 'No Track'}>
-                {activeTrack ? activeTrack.name : 'No Track'}
+              <p className="text-xs sm:text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate" title={activeTrack ? activeTrack.name : ''}>
+                {activeTrack ? activeTrack.name : 'Nothing playing'}
               </p>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-sans font-medium tracking-wider uppercase text-neutral-500 dark:text-neutral-400">
-                  {playerState}
-                </span>
-                {activeTrack && (
-                  <span
-                    id="active-track-play-count-pill"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 tabular-nums"
-                    title={`Watched ${activeTrack.playCount || 0} time${activeTrack.playCount === 1 ? '' : 's'} (120s watch time threshold)`}
-                  >
-                    <Play className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
-                    <span>{(activeTrack.playCount || 0)} {(activeTrack.playCount === 1 ? 'play' : 'plays')}</span>
-                  </span>
-                )}
-              </div>
             </div>
-
-            {/* Quick Actions for Active Playing Video */}
-            {activeTrack && (
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  id="active-track-add-to-playlist-btn"
-                  onClick={() => setFileToAddToPlaylist(activeTrack)}
-                  className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-amber-500/10 hover:border-amber-500/40 text-neutral-600 dark:text-neutral-400 hover:text-amber-600 dark:hover:text-amber-400 transition cursor-pointer"
-                  title="Add active playing video to playlist(s)..."
-                >
-                  <FolderHeart className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  id="active-track-rename-btn"
-                  onClick={() => setFileToRename(activeTrack)}
-                  className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                  title="Rename active video..."
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
           </div>
 
-          {/* Transport Controls & Continuous Progress Bar */}
-          <div className="flex-1 w-full max-w-xl flex flex-col items-center gap-1.5">
+          {/* Transport Controls & Scrubber */}
+          <div className="flex-1 w-full max-w-xl flex flex-col items-center gap-1">
             <div className="flex items-center gap-2 sm:gap-3">
               <button
                 id="ctrl-prev-btn"
                 onClick={handlePlayPrev}
                 className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                title="Previous Track"
+                title="Previous"
               >
                 <SkipBack className="w-4 h-4 fill-current" />
               </button>
@@ -3724,7 +3447,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 id="ctrl-rewind-1m-btn"
                 onClick={() => handleSkip(-60)}
                 className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
-                title="Back 1 Minute (-60s)"
+                title="Back 1m"
               >
                 <Rewind className="w-3.5 h-3.5 fill-current" />
                 <span className="hidden sm:inline">1m</span>
@@ -3734,7 +3457,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 id="ctrl-back-10s-btn"
                 onClick={() => handleSkip(-10)}
                 className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer relative flex items-center justify-center"
-                title="Back 10 Seconds (-10s)"
+                title="Back 10s"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span className="absolute text-[7px] font-bold pt-0.5">10</span>
@@ -3749,13 +3472,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     dispatchPlay();
                   }
                 }}
-                className="w-9 h-9 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-black flex items-center justify-center shadow transition active:scale-95 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-black flex items-center justify-center transition active:scale-95 cursor-pointer"
                 title={playerState === 'playing' ? 'Pause' : 'Play'}
               >
                 {playerState === 'playing' ? (
-                  <Pause className="w-4 h-4 fill-current" />
+                  <Pause className="w-3.5 h-3.5 fill-current" />
                 ) : (
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                 )}
               </button>
 
@@ -3763,7 +3486,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 id="ctrl-fwd-10s-btn"
                 onClick={() => handleSkip(10)}
                 className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer relative flex items-center justify-center"
-                title="Forward 10 Seconds (+10s)"
+                title="Forward 10s"
               >
                 <RotateCw className="w-4 h-4" />
                 <span className="absolute text-[7px] font-bold pt-0.5">10</span>
@@ -3773,7 +3496,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 id="ctrl-forward-1m-btn"
                 onClick={() => handleSkip(60)}
                 className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
-                title="Forward 1 Minute (+60s)"
+                title="Forward 1m"
               >
                 <span className="hidden sm:inline">1m</span>
                 <FastForward className="w-3.5 h-3.5 fill-current" />
@@ -3783,86 +3506,23 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                 id="ctrl-next-btn"
                 onClick={handlePlayNext}
                 className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer"
-                title="Next Track"
+                title="Next"
               >
                 <SkipForward className="w-4 h-4 fill-current" />
               </button>
 
-              {/* Loop Option Button */}
               <button
                 id="ctrl-loop-btn"
                 onClick={() => handleToggleLoop()}
-                className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                className={`p-1.5 rounded-md transition cursor-pointer ${
                   isLooping
-                    ? 'bg-neutral-900 dark:bg-white text-white dark:text-black border-transparent shadow-xs'
-                    : 'border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+                    ? 'text-amber-500'
+                    : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
                 }`}
-                title={isLooping ? 'Disable Loop' : 'Enable Loop'}
+                title={isLooping ? 'Loop On' : 'Loop Off'}
               >
-                <Repeat className="w-4 h-4" />
+                <Repeat className="w-3.5 h-3.5" />
               </button>
-
-              {/* Picture-in-Picture Control Button */}
-              <button
-                id="ctrl-pip-btn"
-                onClick={dispatchTogglePiP}
-                className={`p-1.5 rounded-lg border transition cursor-pointer ${
-                  isPiPActive
-                    ? 'bg-neutral-900 dark:bg-white text-white dark:text-black border-transparent'
-                    : 'border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
-                }`}
-                title={isPiPActive ? 'Exit Picture-in-Picture' : 'Enter Picture-in-Picture'}
-              >
-                <PictureInPicture2 className="w-4 h-4" />
-              </button>
-
-              {/* Pop-Out Player Button */}
-              {/* Open in New Tab Button */}
-              <a
-                id="ctrl-popout-bottom-btn"
-                href={getPopoutUrl(
-                  activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined),
-                  currentTimeRef.current || currentTime
-                )}
-                target="_blank"
-                rel="opener"
-                onMouseEnter={(e) => {
-                  const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-                  const cur = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                    ? videoEl.currentTime
-                    : (currentTimeRef.current || currentTime || 0);
-                  const tid = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-                  e.currentTarget.href = getPopoutUrl(tid, cur);
-                }}
-                onMouseDown={(e) => {
-                  const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-                  const cur = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                    ? videoEl.currentTime
-                    : (currentTimeRef.current || currentTime || 0);
-                  const tid = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-                  e.currentTarget.href = getPopoutUrl(tid, cur);
-                }}
-                onClick={(e) => {
-                  e.preventDefault();
-                  const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-                  const targetTime = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                    ? videoEl.currentTime
-                    : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
-                  const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-
-                  if (onOpenPlayerInNewTab) {
-                    onOpenPlayerInNewTab(targetId, targetTime);
-                  } else {
-                    handleOpenPopoutWindow(targetId);
-                  }
-
-                  setStatusNotice('Opening Player Window (playing in both windows)...');
-                }}
-                className="p-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:text-amber-500 hover:border-amber-500/50 dark:hover:text-amber-400 transition cursor-pointer inline-flex items-center justify-center"
-                title="Open video player in a new browser tab"
-              >
-                <ExternalLink className="w-4 h-4" />
-              </a>
             </div>
 
             {/* Scrubber */}
