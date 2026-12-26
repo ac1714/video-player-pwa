@@ -2533,6 +2533,25 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
             )}
           </div>
 
+          {/* Open Player Window */}
+          <button
+            id="open-player-window-btn"
+            onClick={() => {
+              const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
+              const targetTime = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
+                ? videoEl.currentTime
+                : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
+              const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
+              if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(targetId, targetTime);
+              else handleOpenPopoutWindow(targetId);
+            }}
+            className="p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 transition cursor-pointer"
+            title="Open Player Window"
+            aria-label="Open Player Window"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </button>
+
           {/* Remote Control Pairing */}
           <button
             id="phone-remote-btn"
@@ -2578,23 +2597,6 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                     <span>{isSplitMode ? 'Hide Video Preview' : 'Show Video Preview'}</span>
                   </button>
                 )}
-                <button
-                  id="open-player-window-btn"
-                  onClick={() => {
-                    setShowMoreMenu(false);
-                    const videoEl = typeof document !== 'undefined' ? (document.getElementById('pwa-main-video-element') as HTMLVideoElement | null) : null;
-                    const targetTime = (videoEl && Number.isFinite(videoEl.currentTime) && videoEl.currentTime > 0)
-                      ? videoEl.currentTime
-                      : (currentTimeRef.current || currentTime || (window as any).__PWA_ACTIVE_TRACK_TIME__ || 0);
-                    const targetId = activeTrackIdRef.current || activeTrackId || (window as any).__PWA_ACTIVE_TRACK_ID__ || getActivePlaybackState().trackId || (mediaFiles.length > 0 ? mediaFiles[0].id : undefined);
-                    if (onOpenPlayerInNewTab) onOpenPlayerInNewTab(targetId, targetTime);
-                    else handleOpenPopoutWindow(targetId);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left cursor-pointer"
-                >
-                  <ExternalLink className="w-4 h-4 text-neutral-400" />
-                  <span>Open Player Window</span>
-                </button>
                 <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
                 <button
                   id="export-playlists-btn"
