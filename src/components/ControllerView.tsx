@@ -2878,17 +2878,17 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                         )}
                       </div>
 
-                      {/* Right: Play count, duration, + Queue, + Playlist, Play */}
+                      {/* Right: Compact play count (only when > 0), duration, + Queue, + Playlist, Play */}
                       <div className="flex items-center gap-3 shrink-0">
-                        <span
-                          id={`play-count-badge-${file.id}`}
-                          className={`hidden sm:inline text-sm tabular-nums ${
-                            plays > 0 ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-400/60 dark:text-neutral-600'
-                          }`}
-                          title={`${plays} ${plays === 1 ? 'play' : 'plays'}`}
-                        >
-                          {plays} {plays === 1 ? 'play' : 'plays'}
-                        </span>
+                        {plays > 0 && (
+                          <span
+                            id={`play-count-badge-${file.id}`}
+                            className="hidden sm:inline text-sm tabular-nums text-neutral-500 dark:text-neutral-400"
+                            title={`Played ${plays} ${plays === 1 ? 'time' : 'times'}`}
+                          >
+                            {plays}×
+                          </span>
+                        )}
 
                         {file.duration && file.duration > 0 ? (
                           <span className="text-sm tabular-nums text-neutral-400 dark:text-neutral-500 min-w-[3.25rem] text-right">
