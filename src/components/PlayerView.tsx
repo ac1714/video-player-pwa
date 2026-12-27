@@ -3198,7 +3198,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
           </div>
         )}
 
-        {/* Bottom Gradient: Large centered transport controls + scrubber + volume */}
+        {/* Bottom Gradient: Single horizontal row — large transport buttons, inline timeline, and volume */}
         {displayTrack && (
           <div
             onMouseEnter={() => {
@@ -3209,66 +3209,150 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
               isHoveringControlsRef.current = false;
               resetHudTimeout();
             }}
-            className={`bg-gradient-to-t from-black/90 via-black/60 to-transparent px-6 sm:px-8 pt-14 pb-6 space-y-4 transition-opacity duration-150 ${
+            className={`bg-gradient-to-t from-black/90 via-black/60 to-transparent px-5 sm:px-8 pt-14 pb-6 transition-opacity duration-150 ${
               showHud || !isPlaying ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
-            {/* Large Centered Transport Controls (Original Order: Prev, Rewind, Play/Pause, Forward, Next) */}
-            <div className="relative flex items-center justify-center">
-              <div className="flex items-center gap-3 sm:gap-5">
+            <div className="flex items-center gap-4 sm:gap-6">
+              {/* Left: Large Transport Controls (Prev, Rewind, Play/Pause, Forward, Next) */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 <button
                   id="player-prev-track-btn"
                   onClick={handlePlayPrev}
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
                   title="Previous (P)"
                   aria-label="Previous"
                 >
-                  <SkipBack className="w-8 h-8 fill-current" />
+                  <SkipBack className="w-7 h-7 sm:w-8 sm:h-8 fill-current" />
                 </button>
 
                 <button
                   id="player-rewind-1m-btn"
                   onClick={() => handleSkip(-60)}
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
                   title="Back 1 Minute"
                   aria-label="Back 1 Minute"
                 >
-                  <Rewind className="w-8 h-8 fill-current" />
+                  <Rewind className="w-7 h-7 sm:w-8 sm:h-8 fill-current" />
                 </button>
 
                 <button
                   id="player-play-pause-btn"
                   onClick={() => syncChannel.post({ type: isPlaying ? 'PAUSE' : 'PLAY' })}
-                  className="w-16 h-16 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center shadow-xl transition cursor-pointer active:scale-90"
+                  className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center shadow-xl transition cursor-pointer active:scale-90"
                   title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                 >
-                  {isPlaying ? <Pause className="w-9 h-9 fill-current" /> : <Play className="w-9 h-9 fill-current ml-1" />}
+                  {isPlaying ? <Pause className="w-8 h-8 sm:w-9 sm:h-9 fill-current" /> : <Play className="w-8 h-8 sm:w-9 sm:h-9 fill-current ml-1" />}
                 </button>
 
                 <button
                   id="player-forward-1m-btn"
                   onClick={() => handleSkip(60)}
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
                   title="Forward 1 Minute"
                   aria-label="Forward 1 Minute"
                 >
-                  <FastForward className="w-8 h-8 fill-current" />
+                  <FastForward className="w-7 h-7 sm:w-8 sm:h-8 fill-current" />
                 </button>
 
                 <button
                   id="player-next-track-btn"
                   onClick={handlePlayNext}
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 transition cursor-pointer active:scale-90"
                   title="Next (N)"
                   aria-label="Next"
                 >
-                  <SkipForward className="w-8 h-8 fill-current" />
+                  <SkipForward className="w-7 h-7 sm:w-8 sm:h-8 fill-current" />
                 </button>
               </div>
 
-              {/* Volume on the right */}
-              <div className="hidden md:flex items-center gap-2.5 absolute right-0">
+              {/* Center: Inline Timeline Scrubber */}
+              <div className="flex-1 min-w-0 flex items-center gap-3">
+                <span className="font-heading text-sm font-medium text-white/90 min-w-[42px] text-right select-none">
+                  {formatTime(isScrubbing ? scrubTime : currentTime)}
+                </span>
+                <input
+                  id="player-scrubber-slider"
+                  type="range"
+                  min="0"
+                  max={duration > 0 ? duration : 100}
+                  step="0.1"
+                  value={isScrubbing ? scrubTime : currentTime}
+                  onMouseDown={() => {
+                    isScrubbingRef.current = true;
+                    setIsScrubbing(true);
+                    setScrubTime(currentTime);
+                  }}
+                  onTouchStart={() => {
+                    isScrubbingRef.current = true;
+                    setIsScrubbing(true);
+                    setScrubTime(currentTime);
+                  }}
+                  onChange={(e) => {
+                    const targetSec = parseFloat(e.target.value);
+                    setScrubTime(targetSec);
+                    if (!isScrubbingRef.current) {
+                      setCurrentTime(targetSec);
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = targetSec;
+                      }
+                      syncChannel.post({
+                        type: 'SEEK_TO',
+                        payload: { time: targetSec },
+                      });
+                    }
+                  }}
+                  onMouseUp={() => {
+                    isScrubbingRef.current = false;
+                    setIsScrubbing(false);
+                    setCurrentTime(scrubTime);
+                    if (videoRef.current) {
+                      videoRef.current.currentTime = scrubTime;
+                    }
+                    syncChannel.post({
+                      type: 'SEEK_TO',
+                      payload: { time: scrubTime },
+                    });
+                    resetHudTimeout();
+                  }}
+                  onTouchEnd={() => {
+                    isScrubbingRef.current = false;
+                    setIsScrubbing(false);
+                    setCurrentTime(scrubTime);
+                    if (videoRef.current) {
+                      videoRef.current.currentTime = scrubTime;
+                    }
+                    syncChannel.post({
+                      type: 'SEEK_TO',
+                      payload: { time: scrubTime },
+                    });
+                    resetHudTimeout();
+                  }}
+                  onPointerUp={() => {
+                    if (isScrubbingRef.current) {
+                      isScrubbingRef.current = false;
+                      setIsScrubbing(false);
+                      setCurrentTime(scrubTime);
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = scrubTime;
+                      }
+                      syncChannel.post({
+                        type: 'SEEK_TO',
+                        payload: { time: scrubTime },
+                      });
+                      resetHudTimeout();
+                    }
+                  }}
+                  className="flex-1 h-1.5 hover:h-2 accent-white bg-white/25 rounded-full cursor-pointer transition-all"
+                />
+                <span className="font-heading text-sm font-medium text-white/70 min-w-[42px] select-none">
+                  {formatTime(duration)}
+                </span>
+              </div>
+
+              {/* Right: Volume */}
+              <div className="hidden md:flex items-center gap-2.5 shrink-0">
                 <button
                   onClick={() => {
                     if (videoRef.current) {
@@ -3315,90 +3399,6 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                   aria-label="Volume"
                 />
               </div>
-            </div>
-
-            {/* Full-width Scrubber with readable timestamps */}
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium tabular-nums text-white/90 w-12 text-right select-none">
-                {formatTime(isScrubbing ? scrubTime : currentTime)}
-              </span>
-              <input
-                id="player-scrubber-slider"
-                type="range"
-                min="0"
-                max={duration > 0 ? duration : 100}
-                step="0.1"
-                value={isScrubbing ? scrubTime : currentTime}
-                onMouseDown={() => {
-                  isScrubbingRef.current = true;
-                  setIsScrubbing(true);
-                  setScrubTime(currentTime);
-                }}
-                onTouchStart={() => {
-                  isScrubbingRef.current = true;
-                  setIsScrubbing(true);
-                  setScrubTime(currentTime);
-                }}
-                onChange={(e) => {
-                  const targetSec = parseFloat(e.target.value);
-                  setScrubTime(targetSec);
-                  if (!isScrubbingRef.current) {
-                    setCurrentTime(targetSec);
-                    if (videoRef.current) {
-                      videoRef.current.currentTime = targetSec;
-                    }
-                    syncChannel.post({
-                      type: 'SEEK_TO',
-                      payload: { time: targetSec },
-                    });
-                  }
-                }}
-                onMouseUp={() => {
-                  isScrubbingRef.current = false;
-                  setIsScrubbing(false);
-                  setCurrentTime(scrubTime);
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = scrubTime;
-                  }
-                  syncChannel.post({
-                    type: 'SEEK_TO',
-                    payload: { time: scrubTime },
-                  });
-                  resetHudTimeout();
-                }}
-                onTouchEnd={() => {
-                  isScrubbingRef.current = false;
-                  setIsScrubbing(false);
-                  setCurrentTime(scrubTime);
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = scrubTime;
-                  }
-                  syncChannel.post({
-                    type: 'SEEK_TO',
-                    payload: { time: scrubTime },
-                  });
-                  resetHudTimeout();
-                }}
-                onPointerUp={() => {
-                  if (isScrubbingRef.current) {
-                    isScrubbingRef.current = false;
-                    setIsScrubbing(false);
-                    setCurrentTime(scrubTime);
-                    if (videoRef.current) {
-                      videoRef.current.currentTime = scrubTime;
-                    }
-                    syncChannel.post({
-                      type: 'SEEK_TO',
-                      payload: { time: scrubTime },
-                    });
-                    resetHudTimeout();
-                  }
-                }}
-                className="flex-1 h-1.5 hover:h-2 accent-white bg-white/25 rounded-full cursor-pointer transition-all"
-              />
-              <span className="text-sm font-medium tabular-nums text-white/75 w-12 select-none">
-                {formatTime(duration)}
-              </span>
             </div>
           </div>
         )}
