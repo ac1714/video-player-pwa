@@ -48,17 +48,16 @@ export function closePipControls(): void {
   }
 }
 
-const ICON_PLAY = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>`;
-const ICON_PAUSE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`;
-const ICON_PREV = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"></path><path d="M3 20V4"></path></svg>`;
-const ICON_NEXT = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path><path d="M21 4v16"></path></svg>`;
-const ICON_REWIND_1M = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 12 18z"></path><path d="M22 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 22 18z"></path></svg>`;
-const ICON_FORWARD_1M = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 12 18z"></path><path d="M2 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 2 18z"></path></svg>`;
-const ICON_MUTE = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
-const ICON_UNMUTE = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+const ICON_PLAY = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="margin-left:2px"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>`;
+const ICON_PAUSE = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`;
+const ICON_PREV = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"></path><path d="M3 20V4"></path></svg>`;
+const ICON_NEXT = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path><path d="M21 4v16"></path></svg>`;
+const ICON_REWIND_1M = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 12 18z"></path><path d="M22 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 22 18z"></path></svg>`;
+const ICON_FORWARD_1M = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 12 18z"></path><path d="M2 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 2 18z"></path></svg>`;
+const ICON_MUTE = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
+const ICON_UNMUTE = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
 
 export async function openPipControls(handlers: PipControlsHandlers): Promise<boolean> {
-  // If already open, close it (toggle behavior)
   if (isPipControlsActive()) {
     closePipControls();
     return false;
@@ -70,17 +69,16 @@ export async function openPipControls(handlers: PipControlsHandlers): Promise<bo
   try {
     if (docPip && typeof docPip.requestWindow === 'function') {
       pipWin = await docPip.requestWindow({
-        width: 390,
-        height: 150,
+        width: 360,
+        height: 112,
       });
     } else {
-      // Fallback popup window for browsers without documentPictureInPicture
-      const left = window.screenLeft + (window.outerWidth - 390) - 20;
+      const left = window.screenLeft + (window.outerWidth - 360) - 20;
       const top = window.screenTop + 60;
       pipWin = window.open(
         '',
         'pwa_video_pip_controls',
-        `width=390,height=150,left=${left},top=${top},resizable=yes,scrollbars=no,status=no`
+        `width=360,height=112,left=${left},top=${top},resizable=yes,scrollbars=no,status=no`
       );
     }
   } catch (err) {
@@ -91,11 +89,27 @@ export async function openPipControls(handlers: PipControlsHandlers): Promise<bo
   activePipWindow = pipWin;
   activeHandlers = handlers;
 
-  // Build controls document
   const doc = pipWin.document;
-  doc.title = 'Video Controls';
+  doc.title = 'Controls';
 
-  // Inject sleek black & white CSS styling
+  // Load Plus Jakarta Sans to match the main app typography
+  const preconnect1 = doc.createElement('link');
+  preconnect1.rel = 'preconnect';
+  preconnect1.href = 'https://fonts.googleapis.com';
+  doc.head.appendChild(preconnect1);
+
+  const preconnect2 = doc.createElement('link');
+  preconnect2.rel = 'preconnect';
+  preconnect2.href = 'https://fonts.gstatic.com';
+  preconnect2.crossOrigin = 'anonymous';
+  doc.head.appendChild(preconnect2);
+
+  const fontLink = doc.createElement('link');
+  fontLink.rel = 'stylesheet';
+  fontLink.href =
+    'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..700&family=Plus+Jakarta+Sans:wght@400..700&display=swap';
+  doc.head.appendChild(fontLink);
+
   const style = doc.createElement('style');
   style.textContent = `
     * {
@@ -106,138 +120,197 @@ export async function openPipControls(handlers: PipControlsHandlers): Promise<bo
       -moz-osx-font-smoothing: grayscale;
     }
     html, body {
+      width: 100%;
+      height: 100%;
       background: #000000;
       color: #ffffff;
-      height: 100%;
       overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif;
       user-select: none;
       -webkit-user-select: none;
     }
-    .pip-container {
+    .pip-root {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      height: 100vh;
+      justify-content: center;
+      align-items: stretch;
+      gap: 12px;
+      width: 100%;
+      height: 100%;
       padding: 12px 16px;
       background: #000000;
-      box-sizing: border-box;
     }
-    .pip-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: #141414;
-      border: 1px solid #262626;
-      color: #ffffff;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-      outline: none;
-    }
-    .pip-btn:hover {
-      background: #262626;
-      border-color: #404040;
-      color: #ffffff;
-    }
-    .pip-btn:active {
-      transform: scale(0.93);
-    }
-    .pip-btn-play {
-      background: #ffffff !important;
-      border: 1px solid #ffffff !important;
-      color: #000000 !important;
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      cursor: pointer;
+    .pip-timeline {
       display: flex;
       align-items: center;
-      justify-content: center;
-      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
-      box-shadow: 0 2px 10px rgba(255, 255, 255, 0.25);
+      gap: 10px;
+      width: 100%;
     }
-    .pip-btn-play:hover {
-      background: #f4f4f5 !important;
-      transform: scale(1.06);
-      box-shadow: 0 4px 16px rgba(255, 255, 255, 0.35);
+    .pip-time {
+      font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.72);
+      min-width: 36px;
+      flex-shrink: 0;
     }
-    .pip-btn-play:active {
-      transform: scale(0.92);
+    .pip-time-cur {
+      text-align: right;
+    }
+    .pip-time-dur {
+      text-align: left;
     }
     .pip-range {
       -webkit-appearance: none;
       appearance: none;
-      width: 100%;
-      height: 4px;
-      background: #262626;
-      border-radius: 2px;
+      flex: 1;
+      min-width: 40px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
       outline: none;
       cursor: pointer;
       accent-color: #ffffff;
+      transition: height 0.12s ease;
+    }
+    .pip-range:hover {
+      height: 7px;
     }
     .pip-range::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 12px;
-      height: 12px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
       background: #ffffff;
       cursor: pointer;
-      box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
       transition: transform 0.1s ease;
     }
     .pip-range::-webkit-slider-thumb:hover {
-      transform: scale(1.25);
+      transform: scale(1.2);
     }
     .pip-range::-moz-range-thumb {
-      width: 12px;
-      height: 12px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
       background: #ffffff;
       border: none;
       cursor: pointer;
     }
+    .pip-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(4px, 2vw, 14px);
+      width: 100%;
+    }
+    .pip-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.88);
+      border-radius: 999px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+      outline: none;
+    }
+    .pip-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+    .pip-btn:active {
+      transform: scale(0.9);
+    }
+    .pip-btn-muted {
+      color: #fb7185;
+    }
+    .pip-btn-play {
+      width: 46px;
+      height: 46px;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 4px 16px rgba(255, 255, 255, 0.22);
+    }
+    .pip-btn-play:hover {
+      background: #e5e5e5;
+      color: #000000;
+      transform: scale(1.05);
+    }
+    .pip-btn-play:active {
+      transform: scale(0.92);
+    }
+
+    /* Compact horizontal strip: hide timeline when very short */
+    @media (max-height: 78px) {
+      .pip-root {
+        padding: 6px 12px;
+        gap: 0;
+      }
+      .pip-timeline {
+        display: none;
+      }
+    }
+
+    /* Narrow / square: wrap neatly into 2 rows */
+    @media (max-width: 280px) and (min-aspect-ratio: 4/5) {
+      .pip-controls {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .pip-time {
+        display: none;
+      }
+    }
+
+    /* Vertical resize mode: hide timeline and stack buttons cleanly */
+    @media (max-width: 210px), (max-aspect-ratio: 4/5) {
+      .pip-root {
+        padding: 10px 6px;
+        gap: 0;
+        align-items: center;
+      }
+      .pip-timeline {
+        display: none;
+      }
+      .pip-controls {
+        flex-direction: column;
+        justify-content: space-evenly;
+        align-items: center;
+        height: 100%;
+        width: 100%;
+        gap: clamp(4px, 2vh, 14px);
+      }
+      .pip-btn {
+        width: clamp(34px, min(72vw, 13vh), 52px);
+        height: clamp(34px, min(72vw, 13vh), 52px);
+      }
+      .pip-btn-play {
+        width: clamp(40px, min(78vw, 15vh), 58px);
+        height: clamp(40px, min(78vw, 15vh), 58px);
+      }
+    }
   `;
   doc.head.appendChild(style);
 
-  const container = doc.createElement('div');
-  container.className = 'pip-container';
+  const root = doc.createElement('div');
+  root.className = 'pip-root';
 
-  // 1. Top row: Badge, Title & Close
-  const topRow = doc.createElement('div');
-  topRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:10px;';
-
-  const titleGroup = doc.createElement('div');
-  titleGroup.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0; flex:1;';
-
-  const badge = doc.createElement('span');
-  badge.textContent = 'PIP';
-  badge.style.cssText =
-    'font-size:10px; font-weight:800; color:#000000; background:#ffffff; border-radius:4px; padding:2px 6px; letter-spacing:0.8px; flex-shrink:0;';
-  titleGroup.appendChild(badge);
-
-  const titleEl = doc.createElement('span');
-  titleEl.id = 'pip-title';
-  titleEl.textContent = handlers.getTitle();
-  titleEl.style.cssText =
-    'font-size:12px; font-weight:600; color:#f4f4f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
-  titleGroup.appendChild(titleEl);
-
-  topRow.appendChild(titleGroup);
-
-  container.appendChild(topRow);
-
-  // 2. Middle row: Timeline Scrubber
-  const midRow = doc.createElement('div');
-  midRow.style.cssText = 'display:flex; align-items:center; gap:10px; margin:4px 0;';
+  // 1. Timeline Scrubber (auto-hides when resized vertically or very short)
+  const timeline = doc.createElement('div');
+  timeline.className = 'pip-timeline';
 
   const curTimeEl = doc.createElement('span');
   curTimeEl.id = 'pip-cur-time';
+  curTimeEl.className = 'pip-time pip-time-cur';
   curTimeEl.textContent = formatTime(handlers.getCurrentTime());
-  curTimeEl.style.cssText =
-    'font-size:11px; font-variant-numeric:tabular-nums; color:#a1a1aa; width:38px; text-align:right; flex-shrink:0; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:500;';
-  midRow.appendChild(curTimeEl);
+  timeline.appendChild(curTimeEl);
 
   const scrubber = doc.createElement('input');
   scrubber.id = 'pip-scrubber';
@@ -249,8 +322,12 @@ export async function openPipControls(handlers: PipControlsHandlers): Promise<bo
   scrubber.step = '0.1';
   scrubber.value = String(handlers.getCurrentTime());
 
-  scrubber.onmousedown = () => { isUserScrubbingPip = true; };
-  scrubber.ontouchstart = () => { isUserScrubbingPip = true; };
+  scrubber.onmousedown = () => {
+    isUserScrubbingPip = true;
+  };
+  scrubber.ontouchstart = () => {
+    isUserScrubbingPip = true;
+  };
   scrubber.oninput = () => {
     const val = parseFloat(scrubber.value);
     curTimeEl.textContent = formatTime(val);
@@ -258,111 +335,117 @@ export async function openPipControls(handlers: PipControlsHandlers): Promise<bo
   scrubber.onchange = () => {
     isUserScrubbingPip = false;
     const val = parseFloat(scrubber.value);
-    handlers.onSeek(val);
+    if (activeHandlers?.onSeek) activeHandlers.onSeek(val);
   };
-  scrubber.onmouseup = () => { isUserScrubbingPip = false; };
-  scrubber.ontouchend = () => { isUserScrubbingPip = false; };
+  scrubber.onmouseup = () => {
+    isUserScrubbingPip = false;
+  };
+  scrubber.ontouchend = () => {
+    isUserScrubbingPip = false;
+  };
 
-  // Safety listeners on document to release scrubbing state if mouse leaves window
-  doc.addEventListener('pointerup', () => { isUserScrubbingPip = false; });
-  doc.addEventListener('touchend', () => { isUserScrubbingPip = false; });
+  doc.addEventListener('pointerup', () => {
+    isUserScrubbingPip = false;
+  });
+  doc.addEventListener('touchend', () => {
+    isUserScrubbingPip = false;
+  });
 
-  midRow.appendChild(scrubber);
+  timeline.appendChild(scrubber);
 
   const durTimeEl = doc.createElement('span');
   durTimeEl.id = 'pip-dur-time';
+  durTimeEl.className = 'pip-time pip-time-dur';
   durTimeEl.textContent = formatTime(initialDur);
-  durTimeEl.style.cssText =
-    'font-size:11px; font-variant-numeric:tabular-nums; color:#a1a1aa; width:38px; flex-shrink:0; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:500;';
-  midRow.appendChild(durTimeEl);
+  timeline.appendChild(durTimeEl);
 
-  container.appendChild(midRow);
+  root.appendChild(timeline);
 
-  // 3. Bottom row: Playback Controls (Clean Black & White)
-  const botRow = doc.createElement('div');
-  botRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px;';
+  // 2. Responsive Transport Controls (horizontal row -> vertical stack on vertical resize)
+  const controls = doc.createElement('div');
+  controls.className = 'pip-controls';
 
-  const leftControls = doc.createElement('div');
-  leftControls.style.cssText = 'display:flex; align-items:center; gap:8px;';
-
-  // Prev
   const prevBtn = doc.createElement('button');
   prevBtn.className = 'pip-btn';
   prevBtn.innerHTML = ICON_PREV;
-  prevBtn.title = 'Previous Video';
-  prevBtn.style.cssText = 'width:34px; height:34px; border-radius:8px;';
+  prevBtn.title = 'Previous';
   prevBtn.onclick = () => {
     if (activeHandlers?.onPrev) activeHandlers.onPrev();
   };
-  leftControls.appendChild(prevBtn);
+  controls.appendChild(prevBtn);
 
-  // Skip -1 minute
   const rewBtn = doc.createElement('button');
   rewBtn.className = 'pip-btn';
   rewBtn.innerHTML = ICON_REWIND_1M;
-  rewBtn.title = 'Rewind 1 Minute (-60s)';
-  rewBtn.style.cssText = 'width:34px; height:34px; border-radius:8px;';
+  rewBtn.title = 'Back 1 Minute';
   rewBtn.onclick = () => {
     if (activeHandlers?.onSkip) activeHandlers.onSkip(-60);
   };
-  leftControls.appendChild(rewBtn);
+  controls.appendChild(rewBtn);
 
-  // Play/Pause (Pure White Button with Black Icon)
   const playBtn = doc.createElement('button');
   playBtn.id = 'pip-play-btn';
-  playBtn.className = 'pip-btn-play';
+  playBtn.className = 'pip-btn pip-btn-play';
   playBtn.innerHTML = handlers.getIsPlaying() ? ICON_PAUSE : ICON_PLAY;
   playBtn.title = handlers.getIsPlaying() ? 'Pause' : 'Play';
   playBtn.onclick = () => {
-    if (activeHandlers?.onPlayPause) {
-      activeHandlers.onPlayPause();
-    }
+    if (activeHandlers?.onPlayPause) activeHandlers.onPlayPause();
   };
-  leftControls.appendChild(playBtn);
+  controls.appendChild(playBtn);
 
-  // Skip +1 minute
   const fwdBtn = doc.createElement('button');
   fwdBtn.className = 'pip-btn';
   fwdBtn.innerHTML = ICON_FORWARD_1M;
-  fwdBtn.title = 'Fast Forward 1 Minute (+60s)';
-  fwdBtn.style.cssText = 'width:34px; height:34px; border-radius:8px;';
+  fwdBtn.title = 'Forward 1 Minute';
   fwdBtn.onclick = () => {
     if (activeHandlers?.onSkip) activeHandlers.onSkip(60);
   };
-  leftControls.appendChild(fwdBtn);
+  controls.appendChild(fwdBtn);
 
-  // Next
   const nextBtn = doc.createElement('button');
   nextBtn.className = 'pip-btn';
   nextBtn.innerHTML = ICON_NEXT;
-  nextBtn.title = 'Next Video';
-  nextBtn.style.cssText = 'width:34px; height:34px; border-radius:8px;';
+  nextBtn.title = 'Next';
   nextBtn.onclick = () => {
     if (activeHandlers?.onNext) activeHandlers.onNext();
   };
-  leftControls.appendChild(nextBtn);
+  controls.appendChild(nextBtn);
 
-  botRow.appendChild(leftControls);
-
-  // Mute / Unmute
   const muteBtn = doc.createElement('button');
   muteBtn.id = 'pip-mute-btn';
-  muteBtn.className = 'pip-btn';
+  muteBtn.className = handlers.getIsMuted() ? 'pip-btn pip-btn-muted' : 'pip-btn';
   muteBtn.innerHTML = handlers.getIsMuted() ? ICON_MUTE : ICON_UNMUTE;
   muteBtn.title = handlers.getIsMuted() ? 'Unmute' : 'Mute';
-  muteBtn.style.cssText = 'width:34px; height:34px; border-radius:8px;';
   muteBtn.onclick = () => {
     if (activeHandlers?.onToggleMute) {
       activeHandlers.onToggleMute();
       const muted = activeHandlers.getIsMuted ? activeHandlers.getIsMuted() : false;
       muteBtn.innerHTML = muted ? ICON_MUTE : ICON_UNMUTE;
       muteBtn.title = muted ? 'Unmute' : 'Mute';
+      muteBtn.className = muted ? 'pip-btn pip-btn-muted' : 'pip-btn';
     }
   };
-  botRow.appendChild(muteBtn);
+  controls.appendChild(muteBtn);
 
-  container.appendChild(botRow);
-  doc.body.appendChild(container);
+  root.appendChild(controls);
+  doc.body.appendChild(root);
+
+  // Keyboard shortcuts when PiP window is focused
+  doc.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === ' ' || e.key === 'k' || e.key === 'K') {
+      e.preventDefault();
+      if (activeHandlers?.onPlayPause) activeHandlers.onPlayPause();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (activeHandlers?.onSkip) activeHandlers.onSkip(-60);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (activeHandlers?.onSkip) activeHandlers.onSkip(60);
+    } else if (e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      if (activeHandlers?.onToggleMute) activeHandlers.onToggleMute();
+    }
+  });
 
   pipWin.addEventListener('pagehide', () => {
     activePipWindow = null;
@@ -378,7 +461,7 @@ export function updatePipControlsState(
   currentTime: number,
   duration: number,
   isPlaying: boolean,
-  trackName?: string,
+  _trackName?: string,
   isMuted?: boolean
 ): void {
   if (!activePipWindow || activePipWindow.closed) return;
@@ -386,13 +469,6 @@ export function updatePipControlsState(
   try {
     const doc = activePipWindow.document;
     if (!doc) return;
-
-    if (trackName) {
-      const titleEl = doc.getElementById('pip-title');
-      if (titleEl && titleEl.textContent !== trackName) {
-        titleEl.textContent = trackName;
-      }
-    }
 
     const scrubber = doc.getElementById('pip-scrubber') as HTMLInputElement | null;
     const durTimeEl = doc.getElementById('pip-dur-time');
@@ -434,6 +510,7 @@ export function updatePipControlsState(
       if (muteBtn) {
         muteBtn.innerHTML = isMuted ? ICON_MUTE : ICON_UNMUTE;
         muteBtn.title = isMuted ? 'Unmute' : 'Mute';
+        muteBtn.className = isMuted ? 'pip-btn pip-btn-muted' : 'pip-btn';
       }
     }
   } catch {}
