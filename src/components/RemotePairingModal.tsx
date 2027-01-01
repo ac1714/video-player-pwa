@@ -127,9 +127,20 @@ export const RemotePairingModal: React.FC<Props> = ({ status, onClose }) => {
           </button>
         </div>
 
-        <div className={`flex items-center gap-2 text-xs font-medium ${statusLine.tone}`}>
-          {statusLine.icon}
-          <span className="truncate">{statusLine.text}</span>
+        <div className="flex items-center justify-between gap-2">
+          <div className={`flex items-center gap-2 text-xs font-medium min-w-0 ${statusLine.tone}`}>
+            {statusLine.icon}
+            <span className="truncate">{statusLine.text}</span>
+          </div>
+          {status.enabled && status.status !== 'online' && status.status !== 'standby' && (
+            <button
+              id="remote-host-reconnect-btn"
+              onClick={() => remoteHost.reconnectNow()}
+              className="shrink-0 px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 text-[11px] font-semibold text-neutral-700 dark:text-neutral-300 transition cursor-pointer"
+            >
+              Reconnect
+            </button>
+          )}
         </div>
 
         {/* Quick action to switch THIS device to Remote Control */}

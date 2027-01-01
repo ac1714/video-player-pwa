@@ -103,8 +103,12 @@ class RemoteHost {
   private pendingStateTimer: ReturnType<typeof setTimeout> | null = null;
 
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private peerOpenTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+  private healthTimer: ReturnType<typeof setInterval> | null = null;
+  private lastConnectAttemptAt = 0;
 
   private lockAbort: AbortController | null = null;
   private releaseLock: (() => void) | null = null;
@@ -119,10 +123,15 @@ class RemoteHost {
     this.config = loadConfig();
 
     window.addEventListener('online', () => this.kick('online'));
+    window.addEventListener('pageshow', () => this.kick('pageshow'));
+    window.addEventListener('focus', () => this.kick('focus'));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') this.kick('visible');
     });
-    window.addEventListener('pagehide', () => this.teardownPeer());
+    window.addEventListener('pagehide', () => {
+      this.teardownPeer();
+      if (this.config?.enabled) this.setStatus('connecting');
+    });
 
     if (this.config?.enabled) this.acquireLockAndStart();
     else this.setStatus('disabled');
@@ -169,6 +178,19 @@ class RemoteHost {
     if (wasEnabled) this.acquireLockAndStart();
     this.emit();
     return this.pairingInfo()!;
+  }
+
+  /** Force an immediate reconnect to the signaling broker. */
+  reconnectNow() {
+    if (!this.config?.enabled) return;
+    this.retryAttempt = 0;
+    if (!this.hasLock) {
+      this.acquireLockAndStart();
+      return;
+    }
+    this.clearRetry();
+    this.teardownPeer();
+    this.startPeer();
   }
 
   pairingInfo(): PairingInfo | null {
@@ -286,6 +308,7 @@ class RemoteHost {
   }
 
   private stopHosting() {
+    this.stopHealthCheck();
     this.clearRetry();
     this.teardownPeer();
     const release = this.releaseLock;
@@ -302,19 +325,31 @@ class RemoteHost {
     if (!this.config?.enabled || !this.hasLock) return;
     if (this.peer && !this.peer.destroyed) return;
     this.clearRetry();
+    this.clearPeerTimers();
+    this.startHealthCheck();
+    this.lastConnectAttemptAt = Date.now();
     this.setStatus('connecting');
 
     const peer = new Peer(this.config.hostId, {
       debug: 0,
       config: {
         iceServers: WEBRTC_ICE_SERVERS,
-        iceCandidatePoolSize: 10,
+        iceCandidatePoolSize: 4,
       },
     });
     this.peer = peer;
 
+    // Guard against silent WebSocket hangs during sleep/wake or captive portals
+    this.peerOpenTimer = setTimeout(() => {
+      if (this.peer === peer && !peer.open) {
+        this.setStatus('connecting', 'Pairing server timed out; retrying…');
+        this.restartPeer();
+      }
+    }, 10000);
+
     peer.on('open', () => {
       if (this.peer !== peer) return;
+      this.clearPeerTimers();
       this.retryAttempt = 0;
       this.setStatus('online');
       this.startKeepalive();
@@ -325,11 +360,19 @@ class RemoteHost {
     peer.on('disconnected', () => {
       // Lost the broker websocket (sleep, Wi-Fi drop). Existing P2P links may survive.
       if (this.peer !== peer || peer.destroyed) return;
-      this.setStatus('connecting');
+      this.setStatus('connecting', 'Reconnecting to pairing server…');
       this.scheduleRetry(() => {
         if (this.peer === peer && !peer.destroyed && peer.disconnected) {
           try {
             peer.reconnect();
+            // PeerJS reconnect() can silently stall after sleep/wake; fall back to a fresh Peer.
+            if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = setTimeout(() => {
+              this.reconnectTimer = null;
+              if (this.peer === peer && !peer.destroyed && peer.disconnected) {
+                this.restartPeer();
+              }
+            }, 6000);
           } catch {
             this.restartPeer();
           }
@@ -339,6 +382,7 @@ class RemoteHost {
 
     peer.on('close', () => {
       if (this.peer === peer) {
+        this.clearPeerTimers();
         this.peer = null;
         if (this.config?.enabled && this.hasLock) this.scheduleRetry(() => this.startPeer());
       }
@@ -348,6 +392,7 @@ class RemoteHost {
       if (this.peer !== peer) return;
       const type: string = err?.type || 'unknown';
       if (type === 'browser-incompatible') {
+        this.clearPeerTimers();
         this.setStatus('error', 'This browser does not support WebRTC.');
         return;
       }
@@ -370,6 +415,7 @@ class RemoteHost {
   }
 
   private teardownPeer() {
+    this.clearPeerTimers();
     this.stopKeepalive();
     for (const { conn } of this.conns.values()) {
       try {
@@ -385,6 +431,39 @@ class RemoteHost {
       } catch {}
     }
     this.emit();
+  }
+
+  private clearPeerTimers() {
+    if (this.peerOpenTimer) {
+      clearTimeout(this.peerOpenTimer);
+      this.peerOpenTimer = null;
+    }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  private startHealthCheck() {
+    if (this.healthTimer) return;
+    // Periodically verify the broker peer hasn't silently died while the tab was backgrounded.
+    this.healthTimer = setInterval(() => {
+      if (!this.config?.enabled || !this.hasLock) return;
+      if (!this.peer || this.peer.destroyed) {
+        if (!this.retryTimer) this.startPeer();
+      } else if (this.peer.disconnected && !this.retryTimer && !this.reconnectTimer) {
+        this.restartPeer();
+      } else if (!this.peer.open && !this.peerOpenTimer && Date.now() - this.lastConnectAttemptAt > 12000) {
+        this.restartPeer();
+      }
+    }, 10000);
+  }
+
+  private stopHealthCheck() {
+    if (this.healthTimer) {
+      clearInterval(this.healthTimer);
+      this.healthTimer = null;
+    }
   }
 
   private scheduleRetry(fn: () => void, minDelay = 0) {
@@ -407,6 +486,13 @@ class RemoteHost {
   /** Called on wake / network-online / tab visible: retry immediately instead of waiting out the backoff. */
   private kick(_reason: string) {
     if (!this.config?.enabled || !this.hasLock) return;
+    if (this.peer && !this.peer.destroyed && this.peer.open && !this.peer.disconnected) {
+      return; // Already healthy and online
+    }
+    // Don't abort a fresh in-flight connection attempt
+    if (this.peer && !this.peer.destroyed && !this.peer.disconnected && Date.now() - this.lastConnectAttemptAt < 6000) {
+      return;
+    }
     this.retryAttempt = 0;
     if (!this.peer || this.peer.destroyed) {
       this.clearRetry();
@@ -415,9 +501,18 @@ class RemoteHost {
       this.clearRetry();
       try {
         this.peer.reconnect();
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
+          if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+            this.restartPeer();
+          }
+        }, 5000);
       } catch {
         this.restartPeer();
       }
+    } else {
+      this.restartPeer();
     }
   }
 
@@ -465,9 +560,16 @@ class RemoteHost {
         clearTimeout(authTimeout);
         info.authed = true;
         info.deviceName = String(msg.deviceName || 'Phone').slice(0, 40);
-        this.send(conn, { t: 'welcome', v: REMOTE_PROTOCOL_VERSION, hostName: this.config.hostName });
-        if (this.library) this.send(conn, { t: 'library', library: this.library });
-        if (this.playback) this.send(conn, { t: 'state', state: { ...this.playback, sentAt: Date.now() } });
+        const sendWelcome = () => {
+          this.send(conn, { t: 'welcome', v: REMOTE_PROTOCOL_VERSION, hostName: this.config!.hostName });
+          if (this.library) this.send(conn, { t: 'library', library: this.library });
+          if (this.playback) this.send(conn, { t: 'state', state: { ...this.playback, sentAt: Date.now() } });
+        };
+        if (conn.open || conn.dataChannel?.readyState === 'open') {
+          sendWelcome();
+        } else {
+          conn.once('open', sendWelcome);
+        }
         this.emit();
         return;
       }
@@ -508,7 +610,7 @@ class RemoteHost {
   }
 
   private send(conn: DataConnection, msg: HostToRemoteMessage) {
-    if (!conn.open) return;
+    if (!conn.open && conn.dataChannel?.readyState !== 'open') return;
     try {
       conn.send(msg);
     } catch {}

@@ -124,8 +124,14 @@ class RemoteClient {
   private listeners = new Set<Listener>();
 
   private lastMessageAt = 0;
+  private connectStartedAt = 0;
+  private iceFailures = 0;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private peerOpenTimer: ReturnType<typeof setTimeout> | null = null;
+  private connOpenTimer: ReturnType<typeof setTimeout> | null = null;
+  private welcomeTimer: ReturnType<typeof setTimeout> | null = null;
+  private helloRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
   private started = false;
 
@@ -235,6 +241,7 @@ class RemoteClient {
   /** Force an immediate reconnect attempt (e.g. user tapped "Retry"). */
   retryNow() {
     this.retryAttempt = 0;
+    this.iceFailures = 0;
     if (this.status === 'denied') this.message = undefined;
     this.teardown();
     this.connect();
@@ -281,6 +288,14 @@ class RemoteClient {
       }
       return;
     }
+    // Don't abort a fresh in-flight handshake when focus/pageshow fires right after load
+    const inFlight =
+      this.status === 'connecting' &&
+      this.peer &&
+      !this.peer.destroyed &&
+      !this.retryTimer &&
+      Date.now() - this.connectStartedAt < 8000;
+    if (inFlight) return;
     // Clean retry on wake or tab refocus
     this.retryNow();
   }
@@ -288,7 +303,9 @@ class RemoteClient {
   private connect() {
     if (!this.pairing) return;
     this.clearRetry();
-    if (this.status !== 'host-offline') this.setStatus('connecting');
+    this.clearConnectTimers();
+    this.connectStartedAt = Date.now();
+    if (this.status !== 'host-offline') this.setStatus('connecting', this.message);
 
     // Always create a clean peer on reconnect to avoid PeerJS RTCPeerConnection dirty state
     this.destroyPeer();
@@ -297,13 +314,26 @@ class RemoteClient {
       debug: 0,
       config: {
         iceServers: WEBRTC_ICE_SERVERS,
-        iceCandidatePoolSize: 10,
+        iceCandidatePoolSize: 4,
       },
     });
     this.peer = peer;
 
+    // Timeout if signaling broker WebSocket stalls before 'open'
+    this.peerOpenTimer = setTimeout(() => {
+      if (this.peer === peer && !peer.open) {
+        this.setStatus('connecting', 'Pairing server timed out — retrying…');
+        this.destroyPeer();
+        this.scheduleRetry();
+      }
+    }, 10000);
+
     peer.on('open', () => {
       if (this.peer !== peer) return;
+      if (this.peerOpenTimer) {
+        clearTimeout(this.peerOpenTimer);
+        this.peerOpenTimer = null;
+      }
       this.openDataConnection();
     });
 
@@ -345,24 +375,65 @@ class RemoteClient {
     const conn = this.peer.connect(this.pairing.hostId, { reliable: true, serialization: 'binary' });
     this.conn = conn;
 
-    const openTimeout = setTimeout(() => {
+    this.connOpenTimer = setTimeout(() => {
       if (this.conn === conn && !conn.open) {
+        this.iceFailures++;
+        const hint =
+          this.iceFailures >= 2
+            ? 'Direct connection blocked — make sure phone and computer are on the same Wi-Fi (no VPN).'
+            : 'Still connecting to your computer…';
+        this.setStatus('connecting', hint);
         this.closeConn();
         this.destroyPeer();
         this.scheduleRetry();
       }
     }, 10000);
 
-    conn.on('open', () => {
-      clearTimeout(openTimeout);
-      if (this.conn !== conn) return;
-      this.lastMessageAt = Date.now();
+    const sendHello = () => {
+      if (this.conn !== conn || !this.pairing) return;
       this.sendRaw({
         t: 'hello',
         v: REMOTE_PROTOCOL_VERSION,
-        token: this.pairing!.token,
+        token: this.pairing.token,
         deviceName: guessDeviceName(),
       });
+    };
+
+    conn.on('iceStateChanged', (state) => {
+      if (this.conn !== conn) return;
+      if (state === 'failed') {
+        this.iceFailures++;
+        const hint =
+          this.iceFailures >= 2
+            ? 'Direct connection blocked — make sure phone and computer are on the same Wi-Fi (no VPN).'
+            : 'Connection blocked — retrying…';
+        this.setStatus('connecting', hint);
+        this.closeConn();
+        this.destroyPeer();
+        this.scheduleRetry();
+      }
+    });
+
+    conn.on('open', () => {
+      if (this.connOpenTimer) {
+        clearTimeout(this.connOpenTimer);
+        this.connOpenTimer = null;
+      }
+      if (this.conn !== conn) return;
+      this.lastMessageAt = Date.now();
+      sendHello();
+
+      // Re-send hello once if host was still finishing channel setup, then timeout if no welcome arrives
+      this.helloRetryTimer = setTimeout(() => {
+        if (this.conn === conn && this.status !== 'connected') sendHello();
+      }, 2500);
+      this.welcomeTimer = setTimeout(() => {
+        if (this.conn === conn && this.status !== 'connected') {
+          this.closeConn();
+          this.destroyPeer();
+          this.scheduleRetry();
+        }
+      }, 8000);
     });
 
     conn.on('data', (raw) => {
@@ -372,7 +443,7 @@ class RemoteClient {
     });
 
     const onDrop = () => {
-      clearTimeout(openTimeout);
+      this.clearConnectTimers();
       if (this.conn !== conn) return;
       this.conn = null;
       this.stopHeartbeat();
@@ -389,6 +460,8 @@ class RemoteClient {
     if (!msg || typeof msg !== 'object') return;
     switch (msg.t) {
       case 'welcome':
+        this.clearConnectTimers();
+        this.iceFailures = 0;
         this.hostName = msg.hostName;
         if (this.pairing && this.pairing.hostName !== msg.hostName) {
           this.pairing = { ...this.pairing, hostName: msg.hostName };
@@ -466,6 +539,25 @@ class RemoteClient {
     }, delay);
   }
 
+  private clearConnectTimers() {
+    if (this.peerOpenTimer) {
+      clearTimeout(this.peerOpenTimer);
+      this.peerOpenTimer = null;
+    }
+    if (this.connOpenTimer) {
+      clearTimeout(this.connOpenTimer);
+      this.connOpenTimer = null;
+    }
+    if (this.welcomeTimer) {
+      clearTimeout(this.welcomeTimer);
+      this.welcomeTimer = null;
+    }
+    if (this.helloRetryTimer) {
+      clearTimeout(this.helloRetryTimer);
+      this.helloRetryTimer = null;
+    }
+  }
+
   private clearRetry() {
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
@@ -474,6 +566,7 @@ class RemoteClient {
   }
 
   private closeConn() {
+    this.clearConnectTimers();
     const c = this.conn;
     this.conn = null;
     this.stopHeartbeat();
@@ -485,6 +578,10 @@ class RemoteClient {
   }
 
   private destroyPeer() {
+    if (this.peerOpenTimer) {
+      clearTimeout(this.peerOpenTimer);
+      this.peerOpenTimer = null;
+    }
     const p = this.peer;
     this.peer = null;
     if (p) {
@@ -496,6 +593,7 @@ class RemoteClient {
 
   private teardown() {
     this.clearRetry();
+    this.clearConnectTimers();
     this.closeConn();
     this.destroyPeer();
   }
