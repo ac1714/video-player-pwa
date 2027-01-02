@@ -58,6 +58,7 @@ import {
   PlusCircle,
   Clock,
   Shuffle,
+  Music2,
   Smartphone,
   Eye,
   ArrowUpDown,
@@ -133,6 +134,8 @@ import { ThemeToggle } from './ThemeToggle';
 import { APP_VERSION } from '../version';
 import { useRemoteHostBridge } from '../hooks/useRemoteHostBridge';
 import { RemotePairingModal, RemoteStatusDot } from './RemotePairingModal';
+import { SpotifyPanel } from './SpotifyPanel';
+import { handleSpotifyCallbackIfPresent, isSpotifyConnected } from '../lib/spotify';
 import { RenameModal } from './RenameModal';
 import type { RemoteCommand } from '../lib/remote/protocol';
 import { setDeviceRole } from '../lib/remote/remoteClient';
@@ -311,6 +314,30 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const [showPopoutMenu, setShowPopoutMenu] = useState<boolean>(false);
   const [popoutBlockedUrl, setPopoutBlockedUrl] = useState<string | null>(null);
   const [showRemoteModal, setShowRemoteModal] = useState<boolean>(false);
+  const [showSpotifyPanel, setShowSpotifyPanel] = useState<boolean>(false);
+  const [spotifyAuthError, setSpotifyAuthError] = useState<string | null>(null);
+  const [spotifyStatus, setSpotifyStatus] = useState<{ connected: boolean; isPlaying: boolean; deviceName?: string }>(() => ({
+    connected: isSpotifyConnected(),
+    isPlaying: false,
+  }));
+
+  useEffect(() => {
+    let cancelled = false;
+    handleSpotifyCallbackIfPresent().then((res) => {
+      if (cancelled || !res.handled) return;
+      if (res.connected) {
+        setSpotifyAuthError(null);
+        setSpotifyStatus({ connected: true, isPlaying: false });
+        setShowSpotifyPanel(true);
+      } else if (res.error) {
+        setSpotifyAuthError(res.error);
+        setShowSpotifyPanel(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!showPopoutMenu && !openFileMenuId && !showAddMenu && !showMoreMenu) return;
@@ -2566,6 +2593,31 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
             <ExternalLink className="w-4 h-4" />
           </button>
 
+          {/* Spotify Connect Speaker Control */}
+          <button
+            id="spotify-connect-btn"
+            onClick={() => setShowSpotifyPanel(true)}
+            className="relative p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-900 transition cursor-pointer flex items-center gap-1"
+            title={
+              spotifyStatus.connected
+                ? spotifyStatus.deviceName
+                  ? `Spotify Connect: ${spotifyStatus.deviceName}`
+                  : 'Spotify Connect (Connected)'
+                : 'Spotify Connect'
+            }
+            aria-label="Spotify Connect"
+          >
+            <Music2 className={`w-4 h-4 ${spotifyStatus.connected ? 'text-[#1DB954]' : ''}`} />
+            {spotifyStatus.connected && (
+              <span className="relative flex h-2 w-2">
+                {spotifyStatus.isPlaying && (
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-[#1DB954] opacity-60 animate-ping" />
+                )}
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1DB954]" />
+              </span>
+            )}
+          </button>
+
           {/* Remote Control Pairing */}
           <button
             id="phone-remote-btn"
@@ -4330,6 +4382,17 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
       {showRemoteModal && (
         <RemotePairingModal status={remoteHostStatus} onClose={() => setShowRemoteModal(false)} />
+      )}
+
+      {showSpotifyPanel && (
+        <SpotifyPanel
+          onClose={() => {
+            setShowSpotifyPanel(false);
+            setSpotifyAuthError(null);
+          }}
+          initialError={spotifyAuthError}
+          onStatusChange={setSpotifyStatus}
+        />
       )}
 
       {fileToRename && (

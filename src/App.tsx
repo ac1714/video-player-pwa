@@ -232,13 +232,17 @@ export default function App() {
         <PlayerView />
       ) : (
         <div className="flex flex-col min-h-screen bg-neutral-100 dark:bg-black text-neutral-900 dark:text-neutral-100 transition-colors">
-          <div className="flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-screen">
+          <div
+            className={`flex-1 flex flex-col min-h-screen ${
+              viewMode === 'split' ? 'lg:grid lg:grid-cols-12' : ''
+            }`}
+          >
             {/* Controller Column (Catalog, Playlists, Ingestion) */}
             <div
-              className={`border-r border-neutral-200 dark:border-neutral-800 overflow-y-auto ${
+              className={`overflow-y-auto ${
                 viewMode === 'split'
-                  ? 'lg:col-span-7 xl:col-span-7 order-2 lg:order-1'
-                  : 'w-full order-1'
+                  ? 'lg:col-span-7 xl:col-span-7 border-r border-neutral-200 dark:border-neutral-800 order-2 lg:order-1'
+                  : 'flex-1 w-full order-1'
               }`}
             >
               <ControllerView
