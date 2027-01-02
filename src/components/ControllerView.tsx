@@ -139,6 +139,14 @@ import { handleSpotifyCallbackIfPresent, isSpotifyConnected } from '../lib/spoti
 import { RenameModal } from './RenameModal';
 import type { RemoteCommand } from '../lib/remote/protocol';
 import { setDeviceRole } from '../lib/remote/remoteClient';
+import {
+  pinActiveTrackToTop,
+  advanceQueueAfterTrack,
+  rewindQueueToPrevTrack,
+  activateTrackInQueue,
+  rotatePlaylistQueueToStart,
+  getFirstMovableIndex,
+} from '../lib/queueOrder';
 
 interface ControllerViewProps {
   onOpenPlayerInNewTab?: (trackId?: string, currentTime?: number) => void;
@@ -578,27 +586,33 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       setMediaFiles(files);
       setPlaylists(lists);
 
-      // Keep the user's queue intact: only prune IDs of deleted files.
-      // Never dump the entire library back into the queue on reload or playlist edits.
-      setQueue((prevQueue) => {
-        const hasStoredQueue = typeof localStorage !== 'undefined' && localStorage.getItem('pwa_video_playback_queue') !== null;
-        if (prevQueue.length > 0 || hasStoredQueue) {
-          const valid = prevQueue.filter((id) => files.some((f) => f.id === id));
-          if (valid.length !== prevQueue.length) {
-            setStoredQueue(valid);
-          }
-          return valid;
-        }
-        const initialQueue = files.map((f) => f.id);
-        setStoredQueue(initialQueue);
-        return initialQueue;
-      });
-
       const localState = getActivePlaybackState();
       setActivePlaylistIdState(localState.playlistId);
       // Only retain targetId if it exists in the currently loaded files; never auto-select files[0]
       const targetId = localState.trackId && files.some((f) => f.id === localState.trackId) ? localState.trackId : null;
       setActiveTrackIdState(targetId);
+
+      // Keep the user's queue intact: only prune IDs of deleted files, and ensure active track is at the top.
+      // Never dump the entire library back into the queue on reload or playlist edits.
+      setQueue((prevQueue) => {
+        const hasStoredQueue = typeof localStorage !== 'undefined' && localStorage.getItem('pwa_video_playback_queue') !== null;
+        if (prevQueue.length > 0 || hasStoredQueue) {
+          const valid = prevQueue.filter((id) => files.some((f) => f.id === id));
+          const normalized = targetId ? pinActiveTrackToTop(valid, targetId) : valid;
+          if (
+            normalized.length !== prevQueue.length ||
+            normalized.some((id, idx) => id !== prevQueue[idx])
+          ) {
+            queueRef.current = normalized;
+            setStoredQueue(normalized);
+          }
+          return normalized;
+        }
+        const initialQueue = pinActiveTrackToTop(files.map((f) => f.id), targetId);
+        queueRef.current = initialQueue;
+        setStoredQueue(initialQueue);
+        return initialQueue;
+      });
       if (targetId) {
         const target = files.find((f) => f.id === targetId);
         if (target?.blobFallback) {
@@ -760,6 +774,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
         case 'QUEUE_UPDATED':
           if (Array.isArray(msg.payload?.queue)) {
+            queueRef.current = msg.payload.queue;
             setQueue(msg.payload.queue);
           }
           break;
@@ -1321,19 +1336,14 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     const currentPlId = activePlaylistIdRef.current || activePlaylistId;
 
     let targetNextId: string | null = null;
+    let rotatedQueue: string[] | null = null;
 
-    // 1. If queue has items:
+    // 1. If queue has items: drop finished/skipped track to bottom and move next track to top
     if (currentQueue.length > 0) {
-      const curIdx = currentId ? currentQueue.indexOf(currentId) : -1;
-      if (curIdx >= 0) {
-        if (currentQueue.length > 1) {
-          const nextIdx = (curIdx + 1) % currentQueue.length;
-          targetNextId = currentQueue[nextIdx];
-        }
-        // If queue only has 1 item and it is currentId, do not pick currentId; fall through!
-      } else {
-        // Current track is not in queue; play the first item in queue
-        targetNextId = currentQueue[0];
+      const advanced = advanceQueueAfterTrack(currentQueue, currentId || null);
+      if (advanced.nextTrackId) {
+        targetNextId = advanced.nextTrackId;
+        rotatedQueue = advanced.nextQueue;
       }
     }
 
@@ -1366,6 +1376,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       }
     }
 
+    if (rotatedQueue && targetNextId && targetNextId !== currentId) {
+      setQueue(rotatedQueue);
+      queueRef.current = rotatedQueue;
+      setStoredQueue(rotatedQueue);
+      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotatedQueue } });
+    }
+
     if (targetNextId && targetNextId !== currentId) {
       dispatchLoadTrack(targetNextId, true, 0);
     } else {
@@ -1389,17 +1406,14 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     const currentPlId = activePlaylistIdRef.current || activePlaylistId;
 
     let targetPrevId: string | null = null;
+    let rotatedQueue: string[] | null = null;
 
-    // 1. Check queue:
+    // 1. Check queue: bring previous track from bottom back to top (index 0)
     if (currentQueue.length > 0) {
-      const curIdx = currentId ? currentQueue.indexOf(currentId) : -1;
-      if (curIdx >= 0) {
-        if (currentQueue.length > 1) {
-          const prevIdx = (curIdx - 1 + currentQueue.length) % currentQueue.length;
-          targetPrevId = currentQueue[prevIdx];
-        }
-      } else {
-        targetPrevId = currentQueue[currentQueue.length - 1];
+      const rewound = rewindQueueToPrevTrack(currentQueue, currentId || null);
+      if (rewound.prevTrackId) {
+        targetPrevId = rewound.prevTrackId;
+        rotatedQueue = rewound.nextQueue;
       }
     }
 
@@ -1430,6 +1444,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
       } else {
         targetPrevId = files[files.length - 1].id;
       }
+    }
+
+    if (rotatedQueue && targetPrevId && targetPrevId !== currentId) {
+      setQueue(rotatedQueue);
+      queueRef.current = rotatedQueue;
+      setStoredQueue(rotatedQueue);
+      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotatedQueue } });
     }
 
     if (targetPrevId && targetPrevId !== currentId) {
@@ -1475,20 +1496,28 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
 
   const handleAddToQueue = (trackId: string, playNow: boolean = false, playNext: boolean = false) => {
     const file = mediaFilesRef.current.find((f) => f.id === trackId);
-    const curActiveId = activeTrackIdRef.current || '';
+    const curActiveId = activeTrackIdRef.current || null;
     setQueue((prev) => {
       let next: string[];
-      if (playNext) {
-        const activeIdx = curActiveId ? prev.indexOf(curActiveId) : -1;
-        if (activeIdx !== -1) {
-          const filtered = prev.filter((id) => id !== trackId);
-          const insertIdx = filtered.indexOf(curActiveId) + 1;
-          next = [...filtered.slice(0, insertIdx), trackId, ...filtered.slice(insertIdx)];
+      if (playNow) {
+        next = activateTrackInQueue(prev, trackId, curActiveId, true);
+      } else if (playNext) {
+        if (curActiveId && trackId === curActiveId && prev[0] === curActiveId) {
+          next = prev;
         } else {
-          next = [trackId, ...prev.filter((id) => id !== trackId)];
+          const activeIdx = curActiveId ? prev.indexOf(curActiveId) : -1;
+          if (activeIdx !== -1) {
+            const filtered = prev.filter((id) => id !== trackId);
+            const insertIdx = filtered.indexOf(curActiveId!) + 1;
+            next = [...filtered.slice(0, insertIdx), trackId, ...filtered.slice(insertIdx)];
+          } else {
+            next = [trackId, ...prev.filter((id) => id !== trackId)];
+          }
         }
       } else {
-        if (prev.includes(trackId)) {
+        if (curActiveId && trackId === curActiveId && prev.includes(trackId)) {
+          next = pinActiveTrackToTop(prev, curActiveId);
+        } else if (prev.includes(trackId)) {
           next = [...prev.filter((id) => id !== trackId), trackId];
         } else {
           next = [...prev, trackId];
@@ -1514,7 +1543,10 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   };
 
   const handleAddAllToQueue = () => {
-    const allIds = mediaFilesRef.current.map((f) => f.id);
+    const allIds = pinActiveTrackToTop(
+      mediaFilesRef.current.map((f) => f.id),
+      activeTrackIdRef.current
+    );
     setActivePlaylistIdState(null);
     setActivePlaylistId(null);
     setQueue(allIds);
@@ -1581,8 +1613,10 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     setQueue((prev) => {
       const idx = resolveQueueIndex(prev, fromIndex, trackId);
       if (idx === -1) return prev;
+      const minIdx = getFirstMovableIndex(prev, activeTrackIdRef.current);
+      if (idx < minIdx) return prev;
       const toIndex = direction === 'up' ? idx - 1 : idx + 1;
-      if (toIndex < 0 || toIndex >= prev.length) return prev;
+      if (toIndex < minIdx || toIndex >= prev.length) return prev;
       const copy = [...prev];
       const [moved] = copy.splice(idx, 1);
       copy.splice(toIndex, 0, moved);
@@ -1597,11 +1631,12 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     let movedId: string | undefined;
     setQueue((prev) => {
       const idx = resolveQueueIndex(prev, fromIndex, trackId);
-      if (idx <= 0 || idx >= prev.length) return prev;
+      const minIdx = getFirstMovableIndex(prev, activeTrackIdRef.current);
+      if (idx <= minIdx || idx >= prev.length) return prev;
       const copy = [...prev];
       const [moved] = copy.splice(idx, 1);
       movedId = moved;
-      copy.unshift(moved);
+      copy.splice(minIdx, 0, moved);
       queueRef.current = copy;
       setStoredQueue(copy);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
@@ -1618,8 +1653,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
   const handleMoveToTopOfQueue = (trackId: string) => {
     const file = mediaFilesRef.current.find((f) => f.id === trackId);
     setQueue((prev) => {
+      const curActiveId = activeTrackIdRef.current;
+      if (curActiveId && trackId === curActiveId && prev[0] === curActiveId) {
+        return prev;
+      }
+      const minIdx = getFirstMovableIndex(prev, curActiveId);
       const filtered = prev.filter((id) => id !== trackId);
-      const next = [trackId, ...filtered];
+      const next = [...filtered.slice(0, minIdx), trackId, ...filtered.slice(minIdx)];
       queueRef.current = next;
       setStoredQueue(next);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: next } });
@@ -1634,9 +1674,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
     setQueue((prev) => {
       if (fromIndex >= prev.length || toIndex >= prev.length) return prev;
+      const minIdx = getFirstMovableIndex(prev, activeTrackIdRef.current);
+      if (fromIndex < minIdx) return prev;
+      const clampedTo = Math.max(minIdx, toIndex);
+      if (fromIndex === clampedTo) return prev;
       const copy = [...prev];
       const [moved] = copy.splice(fromIndex, 1);
-      copy.splice(toIndex, 0, moved);
+      copy.splice(clampedTo, 0, moved);
       queueRef.current = copy;
       setStoredQueue(copy);
       syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
@@ -1838,23 +1882,30 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
             setActivePlaylistId(null);
           }
         }
-        if (queueRef.current.includes(cmd.trackId)) {
-          dispatchLoadTrack(cmd.trackId, true);
-        } else {
-          handleAddToQueue(cmd.trackId, true, true);
-        }
+        const nextQueue = activateTrackInQueue(
+          queueRef.current,
+          cmd.trackId,
+          activeTrackIdRef.current,
+          true
+        );
+        setQueue(nextQueue);
+        queueRef.current = nextQueue;
+        setStoredQueue(nextQueue);
+        syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: nextQueue } });
+        dispatchLoadTrack(cmd.trackId, true);
         break;
       }
       case 'playPlaylist': {
         const pl = playlistsRef.current.find((p) => p.id === cmd.playlistId);
         if (!pl) break;
         if (cmd.startTrackId && pl.fileIds.includes(cmd.startTrackId)) {
+          const rotated = rotatePlaylistQueueToStart(pl.fileIds, cmd.startTrackId);
           setActivePlaylistIdState(pl.id);
           setActivePlaylistId(pl.id);
-          setQueue(pl.fileIds);
-          queueRef.current = pl.fileIds;
-          setStoredQueue(pl.fileIds);
-          syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: pl.fileIds } });
+          setQueue(rotated);
+          queueRef.current = rotated;
+          setStoredQueue(rotated);
+          syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotated } });
           dispatchLoadTrack(cmd.startTrackId, true);
         } else {
           handlePlayPlaylist(pl);
@@ -3173,10 +3224,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                   </span>
                                   <button
                                     onClick={() => {
+                                      const rotated = rotatePlaylistQueueToStart(pl.fileIds, file.id);
                                       setActivePlaylistIdState(pl.id);
                                       setActivePlaylistId(pl.id);
-                                      setQueue(pl.fileIds);
-                                      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: pl.fileIds } });
+                                      setQueue(rotated);
+                                      queueRef.current = rotated;
+                                      setStoredQueue(rotated);
+                                      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotated } });
                                       dispatchLoadTrack(file.id, true);
                                     }}
                                     className="p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 transition cursor-pointer"
@@ -3186,10 +3240,13 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                                   </button>
                                   <span
                                     onClick={() => {
+                                      const rotated = rotatePlaylistQueueToStart(pl.fileIds, file.id);
                                       setActivePlaylistIdState(pl.id);
                                       setActivePlaylistId(pl.id);
-                                      setQueue(pl.fileIds);
-                                      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: pl.fileIds } });
+                                      setQueue(rotated);
+                                      queueRef.current = rotated;
+                                      setStoredQueue(rotated);
+                                      syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotated } });
                                       dispatchLoadTrack(file.id, true);
                                     }}
                                     className="truncate font-medium text-neutral-800 dark:text-neutral-200 cursor-pointer hover:underline"
@@ -3404,6 +3461,8 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   })
                   .map(({ file, idx }) => {
                   const isPlayingThis = activeTrackId === file.id;
+                  const minMovableIdx = getFirstMovableIndex(queue, activeTrackId);
+                  const isPinnedTop = minMovableIdx === 1 && idx === 0;
                   const isDragging = draggedQueueIndex === idx;
                   const isEditingThis = inlineEditingFileId === file.id;
                   const isPendingDisk = pendingDiskRenames.some((p) => p.fileId === file.id);
@@ -3412,9 +3471,9 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                   return (
                     <div
                       key={`queue-item-${file.id}-${idx}`}
-                      draggable={!isEditingThis}
+                      draggable={!isEditingThis && !isPinnedTop}
                       onDragStart={(e) => {
-                        if (isEditingThis) return;
+                        if (isEditingThis || isPinnedTop) return;
                         e.dataTransfer.setData('text/plain', String(idx));
                         setDraggedQueueIndex(idx);
                       }}
@@ -3437,13 +3496,29 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
-                        <span className="text-neutral-400 cursor-grab active:cursor-grabbing shrink-0">
+                        <span
+                          className={`shrink-0 ${
+                            isPinnedTop
+                              ? 'text-neutral-300 dark:text-neutral-700 cursor-default'
+                              : 'text-neutral-400 cursor-grab active:cursor-grabbing'
+                          }`}
+                        >
                           <GripVertical className="w-4 h-4" />
                         </span>
                         <button
                           onClick={() => {
                             setActivePlaylistIdState(null);
                             setActivePlaylistId(null);
+                            const nextQueue = activateTrackInQueue(
+                              queueRef.current,
+                              file.id,
+                              activeTrackIdRef.current,
+                              false
+                            );
+                            setQueue(nextQueue);
+                            queueRef.current = nextQueue;
+                            setStoredQueue(nextQueue);
+                            syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: nextQueue } });
                             dispatchLoadTrack(file.id, true);
                           }}
                           className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 transition cursor-pointer ${
@@ -3523,15 +3598,15 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                         ) : null}
                         <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
                         <button
-                          disabled={idx === 0}
+                          disabled={idx <= minMovableIdx}
                           onClick={() => handleMoveQueueItemToTop(idx)}
                           className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-20 cursor-pointer"
-                          title="Move to top"
+                          title={minMovableIdx === 1 ? 'Play next' : 'Move to top'}
                         >
                           <ChevronsUp className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          disabled={idx === 0}
+                          disabled={idx <= minMovableIdx}
                           onClick={() => handleMoveQueueItem(idx, 'up')}
                           className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-20 cursor-pointer"
                           title="Move up"
@@ -3539,7 +3614,7 @@ export const ControllerView: React.FC<ControllerViewProps> = ({
                           <ChevronUp className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          disabled={idx === queueFiles.length - 1}
+                          disabled={isPinnedTop || idx === queueFiles.length - 1}
                           onClick={() => handleMoveQueueItem(idx, 'down')}
                           className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-20 cursor-pointer"
                           title="Move down"

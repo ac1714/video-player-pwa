@@ -62,6 +62,14 @@ import {
   getCastProtectionSetting,
   setCastProtectionSetting,
 } from '../lib/localStorageState';
+import {
+  pinActiveTrackToTop,
+  advanceQueueAfterTrack,
+  dropPlayedTrackToBottom,
+  rewindQueueToPrevTrack,
+  activateTrackInQueue,
+  getFirstMovableIndex,
+} from '../lib/queueOrder';
 
 interface PlayerViewProps {
   embedded?: boolean;
@@ -387,14 +395,19 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
   useEffect(() => {
     const hasStoredQueue = typeof localStorage !== 'undefined' && localStorage.getItem('pwa_video_playback_queue') !== null;
+    const savedActiveId = getActivePlaybackState().trackId;
     const q = getStoredQueue();
     if (q.length > 0 || hasStoredQueue) {
-      setQueueIds(q);
-      refreshQueueFiles(q);
+      const normalized = pinActiveTrackToTop(q, savedActiveId);
+      if (normalized.some((id, idx) => id !== q[idx])) {
+        setStoredQueue(normalized);
+      }
+      setQueueIds(normalized);
+      refreshQueueFiles(normalized);
     } else {
       getAllMediaFiles().then((all) => {
         if (all.length > 0) {
-          const defaultQueue = all.map((f) => f.id);
+          const defaultQueue = pinActiveTrackToTop(all.map((f) => f.id), savedActiveId);
           setQueueIds(defaultQueue);
           setStoredQueue(defaultQueue);
           refreshQueueFiles(defaultQueue);
@@ -418,10 +431,11 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
   }, [refreshQueueFiles]);
 
   const handleMoveQueueToTop = (index: number) => {
-    if (index <= 0) return;
+    const minIdx = getFirstMovableIndex(queueIds, currentTrackRef.current?.id || null);
+    if (index <= minIdx || index >= queueIds.length) return;
     const copy = [...queueIds];
     const [item] = copy.splice(index, 1);
-    copy.unshift(item);
+    copy.splice(minIdx, 0, item);
     setQueueIds(copy);
     setStoredQueue(copy);
     syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
@@ -430,11 +444,19 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
 
   const handleRemoveQueueItem = (index: number) => {
     const copy = [...queueIds];
-    copy.splice(index, 1);
+    const [removedId] = copy.splice(index, 1);
     setQueueIds(copy);
     setStoredQueue(copy);
     syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: copy } });
     refreshQueueFiles(copy);
+    if (currentTrackRef.current?.id === removedId && copy.length > 0) {
+      const nextId = copy[index] || copy[copy.length - 1];
+      loadTrackById(nextId, true, undefined, 0);
+      syncChannel.post({
+        type: 'LOAD_TRACK',
+        payload: { trackId: nextId, autoPlay: true, currentTime: 0 },
+      });
+    }
   };
 
   const handleClearEntireQueue = () => {
@@ -445,6 +467,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
   };
 
   const handlePlayQueueTrack = (trackId: string) => {
+    const currentId = currentTrackRef.current?.id || null;
+    const nextQueue = activateTrackInQueue(queueIds, trackId, currentId, false);
+    setQueueIds(nextQueue);
+    setStoredQueue(nextQueue);
+    syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: nextQueue } });
+    refreshQueueFiles(nextQueue);
     loadTrackById(trackId, true, undefined, 0);
     syncChannel.post({
       type: 'LOAD_TRACK',
@@ -1476,6 +1504,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     // 3. Fallback for standalone / disconnected player:
     const currentId = currentTrackRef.current?.id || lastLoadedTrackIdRef.current;
     let prevId: string | null = null;
+    let rotatedQueue: string[] | null = null;
 
     let queue = getStoredQueue();
     if (queue.length === 0 && queueIds.length > 0) {
@@ -1483,14 +1512,10 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     }
 
     if (queue.length > 0) {
-      const curIdx = currentId ? queue.indexOf(currentId) : -1;
-      if (curIdx >= 0) {
-        if (queue.length > 1) {
-          const prevIdx = (curIdx - 1 + queue.length) % queue.length;
-          prevId = queue[prevIdx] || null;
-        }
-      } else {
-        prevId = queue[queue.length - 1] || null;
+      const rewound = rewindQueueToPrevTrack(queue, currentId || null);
+      if (rewound.prevTrackId) {
+        prevId = rewound.prevTrackId;
+        rotatedQueue = rewound.nextQueue;
       }
     }
 
@@ -1533,6 +1558,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     }
 
     if (prevId && prevId !== currentId) {
+      if (rotatedQueue) {
+        setQueueIds(rotatedQueue);
+        setStoredQueue(rotatedQueue);
+        syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotatedQueue } });
+        refreshQueueFiles(rotatedQueue);
+      }
       syncChannel.post({
         type: 'PREV_TRACK',
         payload: { currentTrackId: currentId || undefined, targetTrackId: prevId },
@@ -1559,6 +1590,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     // 2. Fallback for standalone / disconnected player:
     const currentId = currentTrackRef.current?.id || lastLoadedTrackIdRef.current;
     let nextId: string | null = null;
+    let rotatedQueue: string[] | null = null;
 
     let queue = getStoredQueue();
     if (queue.length === 0 && queueIds.length > 0) {
@@ -1566,14 +1598,10 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     }
 
     if (queue.length > 0) {
-      const curIdx = currentId ? queue.indexOf(currentId) : -1;
-      if (curIdx >= 0) {
-        if (queue.length > 1) {
-          const nextIdx = (curIdx + 1) % queue.length;
-          nextId = queue[nextIdx] || null;
-        }
-      } else {
-        nextId = queue[0] || null;
+      const advanced = advanceQueueAfterTrack(queue, currentId || null);
+      if (advanced.nextTrackId) {
+        nextId = advanced.nextTrackId;
+        rotatedQueue = advanced.nextQueue;
       }
     }
 
@@ -1616,6 +1644,12 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
     }
 
     if (nextId && nextId !== currentId) {
+      if (rotatedQueue) {
+        setQueueIds(rotatedQueue);
+        setStoredQueue(rotatedQueue);
+        syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotatedQueue } });
+        refreshQueueFiles(rotatedQueue);
+      }
       syncChannel.post({
         type: 'NEXT_TRACK',
         payload: { currentTrackId: currentId || undefined, targetTrackId: nextId },
@@ -2712,6 +2746,17 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
       // Autonomous queue advancement in player
       if (!isLooping && autoPlayNext) {
         handlePlayNext();
+      } else if (!isLooping) {
+        // Even with auto-play off, drop the finished video to the bottom of the queue
+        const stored = getStoredQueue();
+        const sourceQueue = stored.length > 0 ? stored : queueIds;
+        const rotated = dropPlayedTrackToBottom(sourceQueue, currentTrack.id);
+        if (rotated !== sourceQueue) {
+          setQueueIds(rotated);
+          setStoredQueue(rotated);
+          syncChannel.post({ type: 'QUEUE_UPDATED', payload: { queue: rotated } });
+          refreshQueueFiles(rotated);
+        }
       }
     }
   };
@@ -3487,6 +3532,7 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
               ) : (
                 queueFiles.map((file, idx) => {
                   const isPlayingThis = currentTrack?.id === file.id;
+                  const minMovableIdx = getFirstMovableIndex(queueIds, currentTrack?.id || null);
                   return (
                     <div
                       key={`${file.id}-${idx}`}
@@ -3525,10 +3571,10 @@ export const PlayerView: React.FC<PlayerViewProps> = ({
                         ) : null}
                         <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
                           <button
-                            disabled={idx === 0}
+                            disabled={idx <= minMovableIdx}
                             onClick={() => handleMoveQueueToTop(idx)}
                             className="p-1.5 rounded-md text-neutral-400 hover:text-white disabled:opacity-20 cursor-pointer"
-                            title="Move to top"
+                            title={minMovableIdx === 1 ? 'Play next' : 'Move to top'}
                           >
                             <ChevronsUp className="w-4 h-4" />
                           </button>

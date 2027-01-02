@@ -49,6 +49,7 @@ import {
 } from 'lucide-react';
 import { remoteClient, setDeviceRole, type ClientSnapshot } from '../lib/remote/remoteClient';
 import { decodePairingFragment, type RemoteCommand, type RemoteTrack } from '../lib/remote/protocol';
+import { getFirstMovableIndex } from '../lib/queueOrder';
 
 type Tab = 'queue' | 'playlists' | 'library';
 
@@ -1040,38 +1041,46 @@ const QueueList: React.FC<{
         </div>
       </div>
       <div className="space-y-0.5">
-        {queue.map((id, i) => {
-          const t = trackMap.get(id);
-          if (!t) return null;
-          return (
-            <TrackRow
-              key={`${id}-${i}`}
-              track={t}
-              index={i + 1}
-              active={id === activeId}
-              isPlaying={isPlaying}
-              onPlay={() => onPlay(id)}
-              actions={
-                <>
-                  {i > 0 && (
-                    <IconAction label="Move to top" onClick={() => onMoveToTop(i, id)}>
-                      <ChevronsUp className="h-4 w-4" />
+        {(() => {
+          const minMovableIdx = getFirstMovableIndex(queue, activeId);
+          return queue.map((id, i) => {
+            const t = trackMap.get(id);
+            if (!t) return null;
+            const isPinnedTop = minMovableIdx === 1 && i === 0;
+            return (
+              <TrackRow
+                key={`${id}-${i}`}
+                track={t}
+                index={i + 1}
+                active={id === activeId}
+                isPlaying={isPlaying}
+                onPlay={() => onPlay(id)}
+                actions={
+                  <>
+                    {i > minMovableIdx && (
+                      <IconAction label={minMovableIdx === 1 ? 'Play next' : 'Move to top'} onClick={() => onMoveToTop(i, id)}>
+                        <ChevronsUp className="h-4 w-4" />
+                      </IconAction>
+                    )}
+                    {i > minMovableIdx && (
+                      <IconAction label="Move up" onClick={() => onMove(i, 'up', id)}>
+                        <ChevronUp className="h-4 w-4" />
+                      </IconAction>
+                    )}
+                    {!isPinnedTop && i < queue.length - 1 && (
+                      <IconAction label="Move down" onClick={() => onMove(i, 'down', id)}>
+                        <ChevronDown className="h-4 w-4" />
+                      </IconAction>
+                    )}
+                    <IconAction label="Remove" onClick={() => onRemove(i, id)}>
+                      <Trash2 className="h-4 w-4" />
                     </IconAction>
-                  )}
-                  <IconAction label="Move up" onClick={() => onMove(i, 'up', id)}>
-                    <ChevronUp className="h-4 w-4" />
-                  </IconAction>
-                  <IconAction label="Move down" onClick={() => onMove(i, 'down', id)}>
-                    <ChevronDown className="h-4 w-4" />
-                  </IconAction>
-                  <IconAction label="Remove" onClick={() => onRemove(i, id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </IconAction>
-                </>
-              }
-            />
-          );
-        })}
+                  </>
+                }
+              />
+            );
+          });
+        })()}
       </div>
     </div>
   );
